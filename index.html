@@ -277,6 +277,16 @@ kbd{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border-radius:4p
 .hg-time{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:600;font-size:40px;color:var(--sc);line-height:1;margin-top:6px}
 .stage[data-state="idle"] .hg-time{color:var(--muted)}
 @keyframes fall{to{stroke-dashoffset:-8}}
+/* ampulheta: limite total ultrapassado (nova ampulheta vermelha derruba a anterior) */
+.stage-visual{overflow:hidden}
+.hg-red #hg-body .hg-plate{fill:var(--bad)}
+.hg-red #hg-body .hg-post{stroke:var(--bad)}
+.hg-red #hg-body .hg-sand{fill:var(--bad)}
+.hg-red #hg-body .hg-stream{stroke:var(--bad)}
+.hg-oglass{fill:color-mix(in srgb,var(--accent) 5%,transparent)}
+.hg-ooutline{fill:none;stroke:var(--ink);stroke-width:2.5;opacity:.9}
+.hg-crack{fill:none;stroke:var(--ink);stroke-width:1.5;opacity:.7;stroke-linejoin:round;stroke-linecap:round}
+.hg-shard{fill:color-mix(in srgb,var(--accent) 22%,var(--surface));stroke:var(--ink);stroke-width:.8;stroke-opacity:.45}
 .hg-flips{font-size:13px;color:var(--bad);font-weight:600;min-height:1.2em;margin-top:4px;text-align:center}
 /* nomes: faixa embaixo do mostrador, centralizada */
 .names{display:flex;flex-direction:column;gap:12px}
@@ -1483,8 +1493,25 @@ function visualHTML(m){
   }
   if (S.display === "hourglass"){
     const glass = "M44,30 H156 C156,98 106,122 104,150 C106,178 156,202 156,270 H44 C44,202 94,178 96,150 C94,122 44,98 44,30 Z";
-    return '<svg ' + SVGNS + ' viewBox="0 0 200 300" class="hg-svg" role="img" aria-label="Ampulheta com o tempo restante">' +
-      '<defs><clipPath id="hg-clip"><path d="' + glass + '"/></clipPath></defs>' +
+    const TOPCH = "M44,30 H156 C156,98 106,122 104,150 L96,150 C94,122 44,98 44,30 Z", BOTCH = "M96,150 L104,150 C106,178 156,202 156,270 H44 C44,202 94,178 96,150 Z";
+    const frameParts = '<line class="hg-post" x1="32" y1="26" x2="32" y2="274"/><line class="hg-post" x1="168" y1="26" x2="168" y2="274"/>' +
+      '<rect class="hg-plate" x="22" y="14" width="156" height="14" rx="4"/><rect class="hg-plate" x="22" y="272" width="156" height="14" rx="4"/>';
+    return '<svg ' + SVGNS + ' viewBox="0 0 200 300" class="hg-svg" overflow="visible" role="img" aria-label="Ampulheta com o tempo restante">' +
+      '<defs><clipPath id="hg-clip"><path d="' + glass + '"/></clipPath>' +
+      '<clipPath id="hg-oc-top" clipPathUnits="userSpaceOnUse"><path id="hg-oc-top-p" d="' + TOPCH + '"/></clipPath>' +
+      '<clipPath id="hg-oc-bot" clipPathUnits="userSpaceOnUse"><path id="hg-oc-bot-p" d="' + BOTCH + '"/></clipPath></defs>' +
+      '<g id="hg-cam">' +
+      '<g id="hg-oldscene" visibility="hidden">' +
+        '<path id="hg-pile" class="hg-pile" d=""/>' +
+        '<path id="hg-old-fill" class="hg-oglass" d="' + glass + '"/>' +
+        '<rect id="hg-os-top" class="hg-osand" clip-path="url(#hg-oc-top)" x="-1200" y="0" width="2600" height="0"/>' +
+        '<rect id="hg-os-bot" class="hg-osand" clip-path="url(#hg-oc-bot)" x="-1200" y="0" width="2600" height="0"/>' +
+        '<g id="hg-old-fr"><path class="hg-ooutline" d="' + glass + '"/>' +
+          '<g id="hg-cracks" visibility="hidden"><polyline class="hg-crack" points="50,208 62,214 70,205 80,218 92,213"/><polyline class="hg-crack" points="62,214 58,230 67,242"/><polyline class="hg-crack" points="80,218 84,234"/></g>' +
+          frameParts + '</g>' +
+        '<g id="hg-debris"></g>' +
+      '</g>' +
+      '<g id="hg-newpos">' +
       '<g id="hg-body">' +
       '<path class="hg-glass" d="' + glass + '"/>' +
       '<g clip-path="url(#hg-clip)"><rect class="hg-sand" id="hg-top" x="0" y="52" width="200" height="98"/><path class="hg-sand" id="hg-bot" d=""/>' +
@@ -1492,7 +1519,7 @@ function visualHTML(m){
       '<path d="' + glass + '" fill="none" stroke="var(--ink)" stroke-width="2.5" opacity=".9"/>' +
       '<line class="hg-post" x1="32" y1="26" x2="32" y2="274"/><line class="hg-post" x1="168" y1="26" x2="168" y2="274"/>' +
       '<rect class="hg-plate" x="22" y="14" width="156" height="14" rx="4"/><rect class="hg-plate" x="22" y="272" width="156" height="14" rx="4"/>' +
-      "</g></svg>" +
+      "</g></g></g></svg>" +
       '<div class="hg-time" id="hg-time"></div><div class="hg-flips" id="hg-flips"></div>';
   }
   return '<div class="dg"><div class="dg-time" id="dg-time">' + fmt(slot) + '</div><div class="dg-bar"><span id="dg-fill" style="width:100%"></span></div>' +
@@ -1510,6 +1537,136 @@ function sectorPath(frac){
   return "M150,150 L150,18 A132,132 0 " + (frac > 0.5 ? 1 : 0) + " 1 " + ex.toFixed(2) + "," + ey.toFixed(2) + " Z";
 }
 function emOf(str){ let em = 0; for (const ch of str) em += /\d/.test(ch) ? 0.72 : ch === ":" ? 0.36 : 0.65; return Math.round(em * 100) / 100; }
+/* ---- Ampulheta: quando o tempo total de quem fala vence, uma ampulheta vermelha cai,
+   derruba a ampulheta atual (que tomba, racha e fica deitada, com a areia nivelada) e passa a contar o momento. ---- */
+const HG_TOP = new Path2D("M44,30 H156 C156,98 106,122 104,150 L96,150 C94,122 44,98 44,30 Z");
+const HG_BOT = new Path2D("M96,150 L104,150 C106,178 156,202 156,270 H44 C44,202 94,178 96,150 Z");
+const HG_PTS = (() => { const c = document.createElement("canvas").getContext("2d"), top = [], bot = [];
+  for (let y = 31; y < 270; y += 3) for (let x = 45; x < 156; x += 3){ if (c.isPointInPath(HG_TOP, x, y)) top.push([x, y]); else if (c.isPointInPath(HG_BOT, x, y)) bot.push([x, y]); }
+  return { top, bot }; })();
+const HG_G = 2000, HG_ALPHA = 6.6, HG_U0 = Math.sqrt(Math.PI / HG_ALPHA), HG_SLIDE = 43, HG_PAN = 150, HG_PX0 = -330, HG_BW = 3;
+let HG = { key: null, mode: "none" };
+function hgFresh(key){ return { key, mode: "wait", t: 0, tc: 0, r0: 0, sand: "var(--muted)", ny: 0, nvy: 0, cracked: false, spill: 0, shards: [], grains: [], hm: new Float32Array(200), els: null }; }
+function hgOldPose(t){
+  if (t < 0.3) return { px: 22, th: 0, landed: false };
+  const u = t - 0.3; let th, slide;
+  if (u < HG_U0){ th = -0.5 * HG_ALPHA * u * u; slide = HG_SLIDE * u; }
+  else { const v = u - HG_U0; th = -Math.PI / 2 + 0.16 * Math.exp(-7 * v) * Math.abs(Math.sin(v * 14)); slide = HG_SLIDE * HG_U0; }
+  return { px: 22 - slide, th, landed: u >= HG_U0 };
+}
+function hgL2W(lx, ly, p){ const c = Math.cos(p.th), s = Math.sin(p.th), x = lx - 22, y = ly - 286; return { x: p.px + x * c - y * s, y: 286 + x * s + y * c }; }
+function hgNewPose(t){
+  const contact = -274;
+  if (t < 0.35){ const u = t / 0.35; return { dx: 210 - 125 * u, dy: -560 + (contact + 560) * u * u, r: 23 - 12 * u }; }
+  if (t < 0.95){ const u = (t - 0.35) / 0.6; return { dx: 85 * (1 - u), dy: null, r: 11 * (1 - u) }; }
+  return { dx: 0, dy: null, r: 0 };
+}
+function hgSettle(g){
+  const n = HG.hm.length; let b = Math.max(1, Math.min(n - 2, Math.floor((g.x - HG_PX0) / HG_BW)));
+  for (let i = 0; i < 6; i++){ if (HG.hm[b - 1] < HG.hm[b] - 2) b--; else if (HG.hm[b + 1] < HG.hm[b] - 2) b++; else break; }
+  HG.hm[b] += 1.5;
+}
+function hgCy(y){ return HG.r0 > 0.5 ? 300 - y : y; } // rachadura do lado da câmara cheia
+function hgStep(dt){
+  const t = (HG.t += dt), p = hgOldPose(t), np = hgNewPose(t);
+  if (t < 0.35){ HG.ny = np.dy; HG.nvy = 2 * (-274 + 560) / 0.35; }
+  else {
+    let lim = 0;
+    for (const q of [[22, 14], [178, 14], [22, 286], [178, 286], [168, 150]]){
+      const w = hgL2W(q[0], q[1], p);
+      if (w.x > 22 + np.dx - 8 && w.x < 178 + np.dx + 8) lim = Math.min(lim, w.y - 288);
+    }
+    HG.nvy += HG_G * dt; HG.ny += HG.nvy * dt;
+    if (HG.ny >= lim){ HG.ny = lim; if (lim >= 0 && HG.nvy > 350) HG.nvy *= -0.22; else HG.nvy = Math.min(HG.nvy, 0); }
+  }
+  if (p.landed && !HG.cracked){
+    HG.cracked = true;
+    for (let k = 0; k < 9; k++){
+      const w = hgL2W(56 + Math.random() * 36, hgCy(208 + Math.random() * 34), p), pts = [];
+      for (let i = 0; i < 3; i++){ const a = i / 3 * 6.283 + Math.random() * .9, rr = 3.5 + Math.random() * 7; pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+      HG.shards.push({ x: w.x, y: w.y, vx: -55 - Math.random() * 150, vy: -85 - Math.random() * 210, a: Math.random() * 6, va: (Math.random() - .5) * 12, pts, rest: false });
+    }
+  }
+  if (HG.cracked && HG.spill < 110){
+    const n = Math.min(110 - HG.spill, Math.ceil(dt * 160));
+    for (let i = 0; i < n; i++){ const w = hgL2W(50 + Math.random() * 14, hgCy(212 + Math.random() * 34), p); HG.grains.push({ x: w.x, y: w.y, vx: -30 - Math.random() * 70, vy: -15 + Math.random() * 40 }); }
+    HG.spill += n;
+  }
+  HG.shards.forEach(sh => {
+    if (sh.rest) return;
+    sh.vy += HG_G * dt; sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.a += sh.va * dt;
+    if (sh.y > 283){ sh.y = 283; sh.vy *= -0.25; sh.vx *= 0.5; sh.va *= 0.4; if (Math.abs(sh.vy) < 50){ sh.rest = true; sh.vy = 0; } }
+  });
+  HG.grains = HG.grains.filter(g => {
+    g.vy += HG_G * dt; g.x += g.vx * dt; g.y += g.vy * dt;
+    const b = Math.max(0, Math.min(HG.hm.length - 1, Math.floor((g.x - HG_PX0) / HG_BW)));
+    if (g.y >= 286 - HG.hm[b]){ hgSettle(g); return false; }
+    return true;
+  });
+}
+function hgLevel(pts, p, frac){
+  if (frac <= 0.001 || !pts.length) return 9999;
+  const c = Math.cos(p.th), s = Math.sin(p.th);
+  const ys = pts.map(q => 286 + (q[0] - 22) * s + (q[1] - 286) * c).sort((a, b) => b - a);
+  return ys[Math.min(ys.length - 1, Math.max(0, Math.round(frac * ys.length)))];
+}
+function hgRender(svg){
+  const red = HG.mode === "red" || HG.mode === "anim";
+  svg.classList.toggle("hg-red", red);
+  const cam = document.getElementById("hg-cam"), newpos = document.getElementById("hg-newpos"), old = document.getElementById("hg-oldscene");
+  if (HG.mode !== "anim"){
+    if (old.getAttribute("visibility") !== "hidden") old.setAttribute("visibility", "hidden");
+    newpos.removeAttribute("transform"); cam.removeAttribute("transform"); return;
+  }
+  const t = HG.t, p = hgOldPose(t), np = hgNewPose(t);
+  old.setAttribute("visibility", "visible");
+  const k = Math.min(1, Math.max(0, (t - 0.3) / 1.1)), ease = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  // câmera: afasta enquanto a nova ampulheta está apoiada sobre a antiga, depois volta e acompanha a cena
+  const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  const z = 1 - 0.5 * (sm(t / 0.3) - sm((t - 0.75) / 0.5));
+  cam.setAttribute("transform", "translate(" + (HG_PAN * ease + 100).toFixed(2) + " 286) scale(" + z.toFixed(4) + ") translate(-100 -286)");
+  newpos.setAttribute("transform", "translate(" + np.dx.toFixed(2) + " " + HG.ny.toFixed(2) + ")" + (np.r ? " rotate(" + np.r.toFixed(2) + " 100 150)" : ""));
+  const tf = "translate(" + p.px.toFixed(2) + " 286) rotate(" + (p.th * 180 / Math.PI).toFixed(2) + ") translate(-22 -286)";
+  ["hg-old-fill", "hg-old-fr", "hg-oc-top-p", "hg-oc-bot-p"].forEach(id => document.getElementById(id).setAttribute("transform", tf));
+  document.getElementById("hg-cracks").setAttribute("visibility", HG.cracked ? "visible" : "hidden");
+  const loss = HG.spill / 110 * 0.12, upper = HG.r0 > 0.5;
+  const lt = hgLevel(HG_PTS.top, p, Math.max(0, HG.r0 * 0.9 - (upper ? loss : 0))), lb = hgLevel(HG_PTS.bot, p, Math.max(0, (1 - HG.r0) * 0.88 - (upper ? 0 : loss)));
+  const cr = document.getElementById("hg-cracks"), crt = upper ? "translate(0 300) scale(1 -1)" : "";
+  if ((cr.getAttribute("transform") || "") !== crt){ if (crt) cr.setAttribute("transform", crt); else cr.removeAttribute("transform"); }
+  [["hg-os-top", lt], ["hg-os-bot", lb]].forEach(([id, lv]) => { const e = document.getElementById(id); e.setAttribute("y", Math.min(lv, 2000).toFixed(2)); e.setAttribute("height", lv > 2000 ? "0" : "1400"); e.style.fill = HG.sand; });
+  let d = "M" + HG_PX0 + ",286"; for (let i = 0; i < HG.hm.length; i++) d += " L" + (HG_PX0 + i * HG_BW + 1.5) + "," + (286 - HG.hm[i]).toFixed(1); d += " L" + (HG_PX0 + HG.hm.length * HG_BW) + ",286 Z";
+  const pile = document.getElementById("hg-pile"); pile.setAttribute("d", d); pile.style.fill = HG.sand;
+  const deb = document.getElementById("hg-debris");
+  if (HG.els !== deb || deb.childNodes.length !== HG.shards.length + 110){
+    HG.els = deb; let h = "";
+    HG.shards.forEach(sh => { h += '<polygon class="hg-shard" points="' + sh.pts.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ") + '"/>'; });
+    for (let i = 0; i < 110; i++) h += '<rect width="3" height="3" visibility="hidden"/>';
+    deb.innerHTML = h;
+  }
+  const kids = deb.childNodes;
+  HG.shards.forEach((sh, i) => kids[i].setAttribute("transform", "translate(" + sh.x.toFixed(1) + " " + sh.y.toFixed(1) + ") rotate(" + (sh.a * 57.3).toFixed(1) + ")"));
+  for (let i = 0; i < 110; i++){
+    const r = kids[HG.shards.length + i], g = HG.grains[i];
+    if (g){ r.setAttribute("x", (g.x - 1.5).toFixed(1)); r.setAttribute("y", (g.y - 1.5).toFixed(1)); r.setAttribute("visibility", "visible"); r.style.fill = HG.sand; }
+    else if (r.getAttribute("visibility") !== "hidden") r.setAttribute("visibility", "hidden");
+  }
+}
+function hgScene(now, m, open, d, r, stage){
+  const svg = stage.querySelector("svg.hg-svg"); if (!svg) return;
+  if (!open){ if (HG.mode !== "none"){ HG = { key: null, mode: "none" }; } hgRender(svg); return; }
+  const key = open.c + ":" + open.s, lim = m.limitSec;
+  const tot = (spoken(m, now).map[open.c] || { sec: 0 }).sec, prior = tot - d;
+  if (HG.key !== key){ HG = hgFresh(key); HG.mode = lim > 0 && prior >= lim ? "red" : "wait"; }
+  if (HG.mode === "wait" && lim > 0 && tot >= lim){
+    HG.mode = "anim"; HG.tc = now - (tot - lim) * 1000; HG.r0 = r;
+    HG.sand = stage.style.getPropertyValue("--sc") || "var(--muted)";
+  }
+  if (HG.mode === "anim"){
+    const target = Math.min(4, REDUCED_MOTION ? 4 : (now - HG.tc) / 1000);
+    let guard = 0; while (HG.t < target && guard++ < 400) hgStep(Math.min(1 / 60, target - HG.t + 1e-6));
+  }
+  hgRender(svg);
+}
 function drawStage(now){
   const stage = document.getElementById("stage");
   const m = liveMeeting();
@@ -1584,6 +1741,7 @@ function drawStage(now){
     setAttr("hg-stream", "visibility", flowing ? "visible" : "hidden");
     setText("hg-flips", isOver ? (flips === 1 ? "Ampulheta virada: contando o tempo além do momento" : "Ampulheta virada " + flips + " vezes: " + fmt(over) + " além do momento") : "");
     setText("hg-time", big);
+    hgScene(now, m, open, d, r, stage);
   }
 }
 (function frame(){ try { drawStage(Date.now()); } catch(e){} requestAnimationFrame(frame); })();
