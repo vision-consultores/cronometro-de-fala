@@ -1,0 +1,2379 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cronômetro de Fala</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: barra superior com abas; na reunião, faixa do orçamento de fala no topo, painel "com a palavra" à esquerda e cartões dos consultores à direita */
+  --bg:#f2f3f7;
+  --surface:#ffffff;
+  --ink:#141a2e;
+  --muted:#5b6278;
+  --line:#dde0ea;
+  --accent:#2f4bd8;
+  --accent-ink:#ffffff;
+  --accent-soft:#e7ebfc;
+  --ok:#14774a; --ok-soft:#ddf2e6;
+  --warn:#9a5600; --warn-soft:#fbebd2;
+  --bad:#c0272b; --bad-soft:#fbe0e0;
+  --font-display:"Montserrat","Helvetica Neue",Arial,sans-serif;
+  --font-body:"Montserrat","Segoe UI",system-ui,sans-serif;
+  --font-mono:"Montserrat","Segoe UI",system-ui,sans-serif; /* números com algarismos tabulares */
+  --radius:10px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1120; --surface:#171b2d; --ink:#e8eaf3; --muted:#9aa0b8; --line:#2a3049;
+    --accent:#8197ff; --accent-ink:#0e1120; --accent-soft:#222b55;
+    --ok:#4cc38a; --ok-soft:#143326; --warn:#f0a640; --warn-soft:#3a2b12; --bad:#ff6f6f; --bad-soft:#3d1a1e;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1120; --surface:#171b2d; --ink:#e8eaf3; --muted:#9aa0b8; --line:#2a3049;
+  --accent:#8197ff; --accent-ink:#0e1120; --accent-soft:#222b55;
+  --ok:#4cc38a; --ok-soft:#143326; --warn:#f0a640; --warn-soft:#3a2b12; --bad:#ff6f6f; --bad-soft:#3d1a1e;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:22px;font-weight:700}
+h3{font-size:16px;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num,.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+[hidden]{display:none !important}
+
+/* Barra superior */
+.topbar{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.topbar-in{max-width:1240px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:4px 6px 4px 0;cursor:pointer;color:var(--ink);border-radius:8px}
+.brand-mark{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;flex:none}
+.brand-mark svg{width:18px;height:18px}
+.brand h1{font-size:18px;font-weight:800}
+.crumb{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+.crumb-sep{color:var(--line);font-size:20px;font-weight:400}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.now-clock{font-size:20px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.menu-wrap{position:relative}
+.menu-btn{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.menu-btn:hover,.menu-btn[aria-expanded="true"]{border-color:var(--muted)}
+.menu-btn svg{width:20px;height:20px}
+.menu{position:absolute;right:0;top:calc(100% + 6px);min-width:230px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(10,14,30,.16);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:40}
+.menu .tab{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:7px;cursor:pointer;font-weight:500;color:var(--ink);display:flex;align-items:center;gap:6px}
+.menu .tab:hover{background:var(--bg)}
+.menu .tab[aria-current="page"]{background:var(--accent-soft);font-weight:700}
+.live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-left:6px;vertical-align:middle;animation:blink 1.4s infinite}
+.menu-foot{border-top:1px solid var(--line);margin-top:4px;padding:8px 6px 4px}
+.budget-clock{font-size:20px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.mode-chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+
+main{max-width:1240px;margin:0 auto;padding:22px 20px 60px;display:flex;flex-direction:column;gap:18px}
+.notice{padding:10px 14px;border-radius:var(--radius);background:var(--warn-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);font-size:14px}
+.notice.info{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 25%,transparent)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stack{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* Botões e campos */
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--bad)}
+.btn.danger.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--bg)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+kbd{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid currentColor;opacity:.75}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label{font-size:13px;font-weight:600;color:var(--muted)}
+.field input,.field select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-width:0}
+.field input:focus,.field select:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+.field .hint{font-size:12px;color:var(--muted)}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+.form-error{color:var(--bad);font-size:13px;min-height:1em}
+.input-suffix{display:flex;align-items:center;gap:6px}
+.input-suffix input{width:100%}
+
+/* Chips de estado */
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.neutral{background:var(--bg);color:var(--muted)}
+
+/* Barras */
+.bar{position:relative;height:8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);overflow:hidden;display:block}
+.bar .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--c,var(--accent));border-radius:999px;transition:width .25s linear}
+.bar.big{height:16px;overflow:visible}
+.bar.big .fill{border-radius:999px}
+.bar .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--muted);opacity:.6}
+.state-ok .fill.state{background:var(--ok)}
+.state-warn .fill.state{background:var(--warn)}
+.state-bad .fill.state{background:var(--bad)}
+
+/* Reunião ao vivo */
+.live-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.live-title{display:flex;flex-direction:column;gap:4px}
+.live-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.live-meta b{color:var(--ink);font-weight:600}
+.budget-lead{display:flex;align-items:center;gap:12px;min-width:0}
+.donut{width:88px;height:88px;flex:none;overflow:visible}
+.donut circle{transition:stroke-dasharray .4s,stroke-dashoffset .4s}
+.donut .d-bg{fill:none;stroke:var(--line);stroke-width:6}
+.donut .d-seg{fill:none;stroke-width:6}
+.donut .d-seg.me{stroke-width:7.5}
+.donut-legend{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:12px;color:var(--muted);font-weight:500}
+.donut-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.donut-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.donut-legend b{color:var(--ink);font-weight:700}
+.donut text{font-family:var(--font-display);font-weight:700;font-size:8px;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.donut text.sub{font-size:3.6px;font-weight:600;fill:var(--muted);letter-spacing:.04em}
+.presenting .donut{width:62px;height:62px}
+.presenting .donut-legend{display:none}
+@media (max-width:760px){.presenting .donut{width:48px;height:48px}}
+.budget-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.budget-num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:34px;font-weight:600;line-height:1.1}
+.budget-num .of{font-size:16px;color:var(--muted);font-weight:500}
+.budget-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.live-grid{display:grid;grid-template-columns:minmax(290px,380px) 1fr;gap:18px;align-items:start}
+@media (max-width:860px){.live-grid{grid-template-columns:1fr}}
+.floor{display:flex;flex-direction:column;gap:14px;align-items:stretch;border-top:4px solid var(--c,var(--line))}
+.speaker{display:flex;gap:10px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.sp-name{font-family:var(--font-display);font-size:24px;font-weight:700;line-height:1.15}
+.clock{position:relative;width:220px;height:220px;align-self:center}
+.clock svg{width:100%;height:100%;transform:rotate(-90deg)}
+.clock .track{fill:none;stroke:var(--bg);stroke-width:10}
+.clock .prog{fill:none;stroke:var(--ok);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.state-warn .clock .prog{stroke:var(--warn)}
+.state-bad .clock .prog{stroke:var(--bad)}
+.clock-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.turn{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:48px;font-weight:600;line-height:1}
+.state-warn .turn{color:var(--warn)}
+.state-bad .turn{color:var(--bad)}
+.state-bad.floor{animation:pulse 1.2s ease-in-out infinite}
+.turn-left{font-size:13px;color:var(--muted);max-width:160px}
+.state-bad .turn-left{color:var(--bad);font-weight:600}
+.floor-empty{display:flex;flex-direction:column;gap:8px;padding:30px 4px;text-align:center;align-items:center}
+.floor-empty .big{font-family:var(--font-display);font-size:20px;font-weight:700}
+
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.pcard{position:relative;text-align:left;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:var(--radius);padding:12px 14px 12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,box-shadow .15s,transform .1s}
+.pcard:hover{box-shadow:0 2px 10px rgba(20,26,46,.08)}
+.pcard:active{transform:scale(.99)}
+.pcard.speaking{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
+.pcard .key{position:absolute;top:10px;right:12px;font-family:var(--font-mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.pname{font-weight:600;font-size:15px;padding-right:26px;line-height:1.25}
+.prole{font-size:12px;color:var(--muted);margin-top:-4px}
+.pstats{display:flex;justify-content:flex-start;align-items:baseline;gap:6px}
+.ptot{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:22px;font-weight:600}
+.pturns{font-size:12px;color:var(--muted)}
+.plim{font-size:13px;color:var(--muted);white-space:nowrap}
+.pfoot{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.pfoot .pturns{color:var(--ink);font-weight:600;font-size:13px;white-space:nowrap}
+.pcard .bar .fill{transition:width .25s linear,background .3s}
+.pcard.st-warn .bar .fill{background:var(--warn)}
+.pcard.st-warn .pleft{color:var(--warn);font-weight:700}
+.pcard.st-bad .bar .fill{background:var(--bad)}
+.pcard.st-bad .pleft,.pcard.st-bad .ptot{color:var(--bad);font-weight:700}
+.st-total{font-size:14px;color:var(--ink);font-weight:600}
+.st-total[data-st="warn"]{color:var(--warn)}
+.st-total[data-st="bad"]{color:var(--bad)}
+.speaking-chip{display:none;position:absolute;top:-9px;left:12px;background:var(--c);color:#fff;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;letter-spacing:.03em}
+.pcard.speaking .speaking-chip{display:block}
+
+.timeline{position:relative;height:30px;border-radius:6px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin-top:10px}
+.timeline .seg{position:absolute;top:3px;bottom:3px;background:var(--c);border-radius:3px;min-width:2px}
+.timeline .seg.over{background:repeating-linear-gradient(135deg,var(--c) 0 6px,color-mix(in srgb,var(--c) 55%,var(--surface)) 6px 9px)}
+.tl-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px;font-family:var(--font-mono)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;background:var(--c);display:inline-block}
+.legend i.hatch{background:repeating-linear-gradient(135deg,var(--muted) 0 3px,transparent 3px 5px)}
+
+.live-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.title-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.title-form input{flex:1 1 260px;min-width:0;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--bg);font-family:var(--font-display);font-size:18px;font-weight:700;box-shadow:0 0 0 3px var(--accent-soft)}
+.danger-zone{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.danger-zone summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600;width:max-content}
+.danger-body{display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:12px 0 4px}
+.danger-body p{margin:0;max-width:60ch}
+#rm-dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:22px 24px;max-width:min(92vw,440px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#rm-dialog::backdrop{background:rgba(15,23,42,.55)}
+#rm-dialog h3{margin:0 0 10px;font-size:18px}
+#rm-dialog p{margin:0 0 18px;line-height:1.5}
+.dlg-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+
+/* Tela principal: mostrador + nomes */
+.stage-grid{display:flex;flex-direction:column;gap:18px}
+.stage{--sc:var(--muted);display:flex;flex-direction:column;gap:14px;border-top:5px solid var(--sc);transition:border-color .3s}
+.stage-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.stage-visual{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:clamp(320px,52vh,640px);padding:6px 0}
+.stage-visual svg{width:100%;max-width:min(100%,620px);max-height:62vh;height:auto;display:block}
+.stage-visual svg.hg-svg{max-width:min(100%,380px)}
+.stage[data-state="bad"]{animation:pulse 1.2s ease-in-out infinite}
+.stage-info{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.st-who{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-size:clamp(22px,3vw,34px);font-weight:700;line-height:1.15}
+.st-who .dot{width:14px;height:14px;background:var(--sc)}
+.stage[data-state="idle"] .st-who{color:var(--muted)}
+.stage[data-state="idle"] .st-who .dot{display:none}
+.st-status{font-size:15px;color:var(--muted)}
+.stage[data-state="warn"] .st-status{color:var(--warn);font-weight:600}
+.stage[data-state="bad"] .st-status{color:var(--bad);font-weight:600}
+.stage-actions{display:flex;justify-content:center}
+.stage-foot{display:flex;flex-direction:column;align-items:center;gap:10px}
+/* números */
+.dg{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
+.dg-time{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:700;font-size:min(22vw,calc(88vw / var(--em,2.5)),320px);line-height:.95;color:var(--sc);letter-spacing:-.03em;transition:color .3s}
+.stage[data-state="idle"] .dg-time{color:var(--ink);opacity:.35}
+.dg-bar{width:min(100%,620px);height:14px;border-radius:999px;background:var(--bg);border:1px solid var(--line);overflow:hidden;position:relative}
+.dg-bar span{position:absolute;inset:0 auto 0 0;background:var(--sc);border-radius:999px}
+.dg-bar span.over{background:repeating-linear-gradient(135deg,var(--bad) 0 8px,var(--bad-soft) 8px 12px)}
+.dg-scale{display:flex;justify-content:space-between;width:min(100%,620px);font-size:12px;color:var(--muted);font-family:var(--font-mono)}
+/* ponteiros */
+.an-face{fill:var(--surface);stroke:var(--line);stroke-width:2}
+.an-tick{stroke:var(--muted);stroke-width:1.2}
+.an-tick.major{stroke:var(--ink);stroke-width:3}
+.an-label{fill:var(--ink);font-family:var(--font-display);font-weight:700;font-size:19px;text-anchor:middle;dominant-baseline:central}
+.an-sector{fill:var(--sc);opacity:.88;transition:fill .3s}
+.stage[data-state="idle"] .an-sector{opacity:.18}
+.an-sector.over{fill:var(--bad);opacity:.35}
+.an-hand{stroke:var(--ink);stroke-width:6;stroke-linecap:round}
+.an-sec{stroke:var(--bad);stroke-width:2;stroke-linecap:round}
+.an-cap{fill:var(--ink)}
+.an-text{fill:var(--ink);font-family:var(--font-mono);font-weight:600;font-size:26px;text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums}
+.an-text-bg{fill:var(--surface);opacity:.9}
+.stage[data-state="bad"] .an-text{fill:var(--bad)}
+/* ampulheta */
+.hg-plate{fill:var(--muted)}
+.hg-post{stroke:var(--muted);stroke-width:5;stroke-linecap:round}
+.hg-glass{fill:color-mix(in srgb,var(--accent) 5%,transparent);stroke:var(--ink);stroke-width:2.5;opacity:.9}
+.stage[data-state="bad"] .hg-glass{stroke:var(--bad)}
+.hg-sand{fill:var(--sc);transition:fill .3s}
+.stage[data-state="idle"] .hg-sand{opacity:.35}
+.hg-stream{stroke:var(--sc);stroke-width:3;stroke-dasharray:3 5;animation:fall .45s linear infinite}
+.hg-time{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:600;font-size:40px;color:var(--sc);line-height:1;margin-top:6px}
+.stage[data-state="idle"] .hg-time{color:var(--muted)}
+@keyframes fall{to{stroke-dashoffset:-8}}
+.hg-flips{font-size:13px;color:var(--bad);font-weight:600;min-height:1.2em;margin-top:4px;text-align:center}
+/* nomes: faixa embaixo do mostrador, centralizada */
+.names{display:flex;flex-direction:column;gap:12px}
+.names>.eyebrow{text-align:center}
+.names .people{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.names .pcard{flex:1 1 230px;max-width:340px;align-items:center;text-align:center;padding:16px 18px 14px;border-left:1px solid var(--line);border-top:6px solid var(--c)}
+.names .pname{font-size:20px;padding-right:0}
+.names .prole{margin-top:-2px}
+.names .ptot{font-size:42px}
+.names .plim{font-size:15px}
+.names .pstats{justify-content:center}
+.names .bar{width:100%;height:10px}
+.names .pfoot{width:100%;font-size:13px}
+.names .pfoot .pturns{font-size:14px}
+.names .speaking-chip{left:50%;transform:translateX(-50%);top:-13px}
+.pcard.speaking{background:color-mix(in srgb,var(--c) 10%,var(--surface))}
+@media (max-width:560px){
+  .names .people{gap:10px}
+  .names .pcard{flex:0 1 calc(50% - 5px);min-width:0;max-width:none;padding:12px 10px 10px}
+  .names .pname{font-size:17px}
+  .names .ptot{font-size:32px}
+  .names .pfoot{font-size:12px}
+}
+/* modo apresentação: tudo cabe em uma tela, sem rolagem.
+   Mostrador no alto (ocupa todo o espaço livre), nomes em uma faixa centralizada embaixo. */
+.present-only{display:none !important}
+.presenting .present-only{display:inline-flex !important}
+body.presenting{height:100dvh;overflow:hidden}
+.presenting .topbar,.presenting #notices,.presenting .live-head,.presenting #tl-panel,.presenting .live-actions,.presenting .shortcuts,.presenting .danger-zone,.presenting #adjust-form,.presenting #rec-form,.presenting .an-help,.presenting .names>.eyebrow,.presenting .stage-top>.eyebrow{display:none !important}
+.presenting main{max-width:none;height:100dvh;padding:12px 16px;gap:0}
+.presenting #view-reuniao,.presenting #live-panel,.presenting #live-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.presenting #budget{padding:8px 16px;position:relative;z-index:10}
+.presenting .stage-visual{overflow:hidden}
+.presenting #budget .budget-top{margin:0;align-items:center}
+.presenting #budget .budget-num{font-size:22px}
+.presenting #budget .budget-side{flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+.presenting .budget-sel button{padding:5px 11px;font-size:13px}
+.presenting .stage-top{display:none}
+.presenting .stage-grid{flex:1;min-height:0;gap:10px}
+.presenting .stage{flex:1;min-height:0;padding:8px 18px 10px;gap:4px}
+.presenting .stage-visual{flex:1;min-height:0;padding:0}
+.presenting .stage-visual svg{flex:1;min-height:0;height:100%;width:100%;max-width:none;max-height:none}
+.presenting .dg{flex:1;justify-content:center;min-height:0;gap:8px}
+.presenting .dg-time{font-size:min(24vw,calc(92vw / var(--em,2.5)),36vh)}
+.presenting .dg-bar,.presenting .dg-scale{width:min(100%,900px)}
+.presenting .hg-time{font-size:clamp(28px,5vh,48px)}
+.presenting .stage-foot{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 24px}
+.presenting .stage-info{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 20px}
+.presenting .st-who{font-size:clamp(20px,3.8vh,36px)}
+.presenting .st-status{font-size:clamp(13px,2.2vh,20px)}
+.presenting .st-total{font-size:clamp(12px,2vh,18px)}
+.presenting .stage-actions .btn{padding:6px 16px}
+/* faixa de nomes */
+.presenting .names{flex:none;max-height:44vh;overflow:auto}
+.presenting .names .people{gap:8px}
+.presenting .names .pcard{flex:1 1 clamp(150px,12.5vw,250px);max-width:clamp(180px,18vw,330px);min-width:0;padding:4px 10px 7px;border-top-width:7px;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;row-gap:1px;overflow:hidden}
+.presenting .names .pcard .pname{font-size:clamp(15px,2.9vh,28px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.presenting .names .pcard .prole{display:none}
+.presenting .names .pcard .pstats{gap:0 6px;flex-wrap:wrap;justify-content:center;max-width:100%}
+.presenting .names .pcard .ptot{white-space:nowrap}
+@media (min-width:761px) and (max-width:1100px){.presenting .names .pcard{flex-basis:clamp(130px,11vw,250px)}.presenting .names .pcard .ptot{font-size:clamp(20px,3.8vh,40px)}.presenting .names .pcard .pname{font-size:clamp(14px,2.5vh,24px)}}
+.presenting .names .pcard .ptot{font-size:clamp(24px,5vh,50px)}
+.presenting .names .pcard .plim{font-size:clamp(11px,1.8vh,16px)}
+.presenting .names .pcard .bar{width:100%;height:clamp(6px,1vh,11px)}
+.presenting .names .pcard .pfoot{width:100%;font-size:clamp(11px,1.8vh,16px)}
+.presenting .names .pcard .pfoot .pturns{font-size:clamp(12px,2vh,17px)}
+.presenting .pcard .key,.presenting .pcard .speaking-chip{display:none !important}
+.presenting .pcard.speaking{background:var(--c);border-color:var(--c);box-shadow:none}
+.presenting .pcard.speaking .pname,.presenting .pcard.speaking .ptot,.presenting .pcard.speaking .plim,.presenting .pcard.speaking .pfoot,.presenting .pcard.speaking .pleft,.presenting .pcard.speaking .pturns{color:#fff}
+.presenting .pcard.speaking .bar{background:rgba(255,255,255,.28);border-color:transparent}
+.presenting .pcard.speaking .bar .fill{background:#fff}
+.presenting .pcard.speaking.st-bad .ptot{text-decoration:underline}
+@media (max-height:560px){.presenting .pcard .pleft{display:none}}
+/* telas grandes: o mostrador usa exatamente o espaço livre (unidades de container) */
+@media (min-width:761px) and (min-height:501px){
+  .presenting .stage-visual{container-type:size}
+}
+@supports (container-type:size){
+  @media (min-width:761px) and (min-height:501px){
+    .presenting .dg-time{font-size:min(calc(94cqw / var(--em,2.5)),calc((100cqh - 90px) / 1.05))}
+  }
+}
+/* celular e telas baixas: nada sai da tela; se não couber, a página rola */
+@media (max-width:760px), (max-height:500px){
+  body.presenting{height:auto;min-height:100dvh;overflow:auto}
+  .presenting main{height:auto;min-height:100dvh;padding:10px 10px 16px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .presenting #view-reuniao,.presenting #live-panel,.presenting #live-body{flex:none}
+  .presenting #budget{padding:8px 12px}
+  .presenting #budget .budget-top{flex-wrap:wrap;gap:6px 10px;align-items:center}
+  .presenting #budget .budget-top>div:first-child{min-width:0}
+  .presenting #budget .budget-num{font-size:20px}
+  .presenting #budget .budget-num .of{font-size:13px}
+  .presenting #budget .budget-side{flex:1 1 100%;flex-wrap:wrap;justify-content:space-between;gap:6px 10px}
+  .presenting #budget [data-t="remaining"]{display:none}
+  .presenting .exit-long{display:none}
+  .presenting .budget-sel{display:none !important}
+  .presenting .stage-top{display:flex;justify-content:center}
+  .presenting .stage-grid{flex:none}
+  .presenting .stage{flex:none;height:auto}
+  .presenting .stage-visual{flex:none;min-height:0}
+  .presenting .stage-visual svg{flex:none;height:auto;width:100%;max-width:min(100%,50vh);max-height:none}
+  .presenting .stage-visual svg.hg-svg{max-width:min(70%,34vh)}
+  .presenting .dg{flex:none}
+  .presenting .dg-time{font-size:min(24vw,calc(88vw / var(--em,2.5)),150px)}
+  .presenting .stage-foot{flex-direction:column}
+  .presenting .stage-info{flex-direction:column;align-items:center}
+  .presenting .names{max-height:none;overflow:visible}
+  .presenting .names .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .presenting .names .pcard{max-width:none;padding:6px 10px 8px}
+  .presenting .names .pcard .pname{font-size:16px}
+  .presenting .names .pcard .ptot{font-size:28px}
+  .presenting .names .pcard .plim{font-size:12px}
+  .presenting .names .pcard .bar{height:8px}
+  .presenting .names .pcard .pfoot{font-size:12px}
+  .presenting .names .pcard .pfoot .pturns{font-size:13px}
+}
+
+
+/* ---- aviso visual: tempo esgotado ---- */
+.stage{position:relative}
+.fx-banner{position:absolute;top:10px;left:14px;z-index:6;display:flex;align-items:center;gap:10px;background:var(--bad);color:#fff;padding:8px 20px;border-radius:999px;font-size:clamp(15px,2.6vh,26px);font-weight:600;box-shadow:0 8px 28px rgba(180,35,60,.45);animation:tu-banner .45s cubic-bezier(.2,1.4,.4,1) both;white-space:nowrap;max-width:calc(100% - 28px);overflow:hidden;text-overflow:ellipsis}
+.fx-banner b{font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.fx-banner .fx-ico{display:inline-block;animation:tu-ring .5s ease-in-out 6}
+.fx-banner.light{animation-duration:.3s;opacity:.95}
+@keyframes tu-banner{from{transform:translateY(-24px) scale(.8);opacity:0}to{transform:none;opacity:1}}
+@keyframes tu-ring{0%,100%{transform:rotate(0)}25%{transform:rotate(-18deg)}75%{transform:rotate(18deg)}}
+body.time-up::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;box-shadow:inset 0 0 0 0 rgba(180,35,60,0);animation:tu-edge 1.1s ease-in-out 4}
+@keyframes tu-edge{0%,100%{box-shadow:inset 0 0 0 0 rgba(180,35,60,0)}50%{box-shadow:inset 0 0 70px 14px rgba(180,35,60,.55)}}
+/* números: o dígito pulsa e o painel pisca */
+.stage.fx-digital .dg-time{animation:tu-pulse .6s ease-in-out 6;transform-origin:center}
+.stage.fx-digital{animation:tu-flash 1s ease-in-out 3}
+@keyframes tu-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes tu-flash{0%,100%{background:var(--surface)}50%{background:color-mix(in srgb,var(--bad) 16%,var(--surface))}}
+/* ponteiros: o relógio treme e solta ondas vermelhas */
+.stage.fx-analog .stage-visual svg{animation:tu-shake .45s linear 6,tu-glow 1s ease-in-out 3}
+@keyframes tu-shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-3deg)}40%{transform:rotate(3deg)}60%{transform:rotate(-2deg)}80%{transform:rotate(2deg)}}
+@keyframes tu-glow{0%,100%{filter:drop-shadow(0 0 0 rgba(180,35,60,0))}50%{filter:drop-shadow(0 0 22px rgba(180,35,60,.85))}}
+/* ampulheta: halo vermelho acompanha a virada */
+.stage.fx-hourglass .stage-visual svg{animation:tu-glow 1.1s ease-in-out 4,tu-bounce .9s ease-out 1}
+@keyframes tu-bounce{0%{transform:scale(1)}30%{transform:scale(1.07)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .fx-banner,.fx-banner .fx-ico,.stage.fx-digital,.stage.fx-digital .dg-time,.stage.fx-analog .stage-visual svg,.stage.fx-hourglass .stage-visual svg{animation:none !important}
+  body.time-up::after{animation:none;box-shadow:inset 0 0 0 8px rgba(180,35,60,.6)}
+  .stage.fx-up{background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
+}
+
+.fx-limit-banner{position:absolute;top:10px;left:14px;z-index:5;background:var(--bad);color:#fff;padding:6px 16px;border-radius:999px;font-size:clamp(13px,2.2vh,20px);font-weight:700;white-space:nowrap;max-width:calc(100% - 28px);overflow:hidden;text-overflow:ellipsis;animation:tu-soft 2.4s ease-in-out infinite}
+.stage.fx-limit{box-shadow:inset 0 0 0 3px var(--bad)}
+.stage.fx-up .fx-limit-banner{display:none}
+@keyframes tu-soft{0%,100%{opacity:1}50%{opacity:.72}}
+@media (prefers-reduced-motion:reduce){.fx-limit-banner{animation:none}}
+/* ---- destaque do tempo acima do limite ---- */
+.pcard.st-bad .pleft{background:var(--bad);color:#fff;padding:3px 11px;border-radius:999px;font-size:1.12em;font-weight:800;letter-spacing:.01em;box-shadow:0 2px 8px rgba(180,35,60,.35)}
+.pcard.st-bad .ptot{font-size:1.06em}
+.presenting .pcard.speaking.st-bad .pleft{background:#fff;color:var(--bad);box-shadow:none}
+.pcard.st-bad .pleft{white-space:nowrap}
+.presenting .names .pcard.st-bad .pleft{font-size:clamp(12px,2vh,17px);padding:2px 9px;box-shadow:none}
+.stage[data-state="bad"] .st-status{background:var(--bad);color:#fff;padding:3px 14px;border-radius:999px;font-size:1.28em;font-weight:800}
+.presenting .stage[data-state="bad"] .st-status{font-size:clamp(15px,2.8vh,26px)}
+.st-total[data-st="bad"]{background:var(--bad-soft);padding:3px 12px;border-radius:999px;font-weight:800}
+.fx-limit-banner{font-size:clamp(15px,2.8vh,26px);padding:8px 20px;box-shadow:0 6px 20px rgba(180,35,60,.4)}
+[data-t="remaining"]{font-weight:700;color:var(--bad)}
+.budget-side [data-t="remaining"]{font-size:14px}
+
+/* ---- fila de fala: lado do administrador ---- */
+.hand{position:absolute;top:8px;left:8px;z-index:3;display:inline-flex;align-items:center;gap:4px;background:var(--accent);color:#fff;border-radius:999px;padding:3px 10px 3px 7px;font-size:15px;font-weight:800;line-height:1.1;box-shadow:0 3px 10px rgba(47,75,216,.4);animation:hand-in .5s cubic-bezier(.2,1.5,.4,1) both}
+.hand[hidden]{display:none}
+.hand .wave{display:inline-block;font-size:1.25em;transform-origin:70% 85%;animation:hand-wave 1.4s ease-in-out 3}
+@keyframes hand-in{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes hand-wave{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(16deg)}20%{transform:rotate(-10deg)}30%{transform:rotate(16deg)}40%{transform:rotate(-6deg)}50%{transform:rotate(10deg)}}
+.pcard.has-hand{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)}
+.queue-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px;padding:10px 14px;border-radius:var(--radius);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 28%,transparent)}
+.queue-strip[hidden]{display:none}
+.queue-strip .qt{font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.queue-chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:999px;padding:4px 6px 4px 12px;font-weight:700;font-size:15px}
+.queue-chip .n{color:var(--accent);font-weight:800}
+.queue-chip button{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:2px 6px;border-radius:50%}
+.queue-chip button:hover{background:var(--line);color:var(--ink)}
+.st-next{display:none;font-weight:700;color:var(--accent);font-size:clamp(14px,2.2vh,20px)}
+.st-next.on{display:block}
+.presenting .queue-strip{display:none !important}
+.presenting .names .pcard .hand{top:3px;left:5px;font-size:clamp(12px,2vh,17px);padding:1px 8px 1px 5px}
+.invite-btn .cnt{background:var(--accent);color:#fff;border-radius:999px;padding:0 7px;margin-left:6px;font-size:12px}
+#inv-dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:22px 24px;max-width:min(94vw,560px);width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#inv-dialog::backdrop{background:rgba(15,23,42,.55)}
+#inv-dialog h3{margin:0 0 6px;font-size:19px}
+#inv-dialog ol{margin:12px 0 0;padding-left:20px;line-height:1.5;font-size:14px}
+#inv-dialog li{margin-bottom:6px}
+.inv-link{display:flex;gap:8px;align-items:stretch;margin-top:12px}
+.inv-link input{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.inv-qr{display:flex;gap:16px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.inv-qr svg{width:150px;height:150px;border-radius:10px;border:1px solid var(--line);flex:none}
+.inv-qr p{margin:0;flex:1 1 200px;font-size:13px;color:var(--muted);line-height:1.5}
+/* ---- fila de fala: tela do participante (celular) ---- */
+#p-view{display:none}
+body.pmode header,body.pmode main{display:none !important}
+body.booting header,body.booting main{visibility:hidden}
+body.pmode #p-view{display:block}
+body.pmode{background:var(--bg)}
+.pv{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px;min-height:100dvh}
+.pv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pv-eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pv-title{margin:2px 0 0;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.pv-live{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--bad);background:var(--bad-soft);padding:4px 10px;border-radius:999px;letter-spacing:.05em}
+.pv-live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--bad)}
+.pv-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.pv-speaker{display:flex;flex-direction:column;gap:2px;border-left:6px solid var(--c,var(--accent))}
+.pv-speaker small{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pv-speaker b{font-size:24px;overflow-wrap:anywhere}
+.pv-speaker.me{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pv-speaker.me small{color:rgba(255,255,255,.85)}
+.pv-hand{appearance:none;border:0;cursor:pointer;width:100%;min-height:88px;border-radius:20px;background:var(--accent);color:#fff;font:inherit;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:12px;box-shadow:0 6px 18px rgba(47,75,216,.35);-webkit-tap-highlight-color:transparent}
+.pv-hand .em{font-size:34px;line-height:1}
+.pv-hand:active{transform:scale(.98)}
+.pv-hand.on{background:var(--surface);color:var(--ink);border:3px solid var(--accent);box-shadow:none}
+.pv-hand.on .em{animation:hand-wave 1.4s ease-in-out infinite;display:inline-block;transform-origin:70% 85%}
+.pv-hand:disabled{opacity:.5}
+.pv-pos{text-align:center;font-weight:700;font-size:17px;color:var(--accent)}
+.pv-q{display:flex;flex-direction:column;gap:8px}
+.pv-q h2{margin:0 0 2px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pv-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--c);font-weight:700;font-size:17px}
+.pv-row .n{width:26px;text-align:center;color:var(--accent);font-weight:800}
+.pv-row.me{background:var(--accent-soft);border-color:var(--accent)}
+.pv-row .you{margin-left:auto;font-size:12px;color:var(--accent)}
+.pv-empty{color:var(--muted);font-size:15px;text-align:center;padding:6px 0}
+.pv-pick{display:flex;flex-direction:column;gap:8px}
+.pv-pick button{appearance:none;cursor:pointer;text-align:left;font:inherit;font-weight:700;font-size:18px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-left:8px solid var(--c);border-radius:14px;padding:14px 16px;min-height:56px}
+.pv-pick button:active{background:var(--accent-soft)}
+.pv-foot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;color:var(--muted);text-align:center}
+.pv-foot button{appearance:none;background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:8px;text-decoration:underline}
+.pv-note{font-size:13px;color:var(--muted);text-align:center;line-height:1.5}
+.pv-preview{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600}
+.pv-preview button{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;border-radius:8px;padding:6px 12px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.hand,.hand .wave,.pv-hand.on .em{animation:none !important}}
+
+/* ---- login do organizador ---- */
+#login-view{display:none;min-height:100dvh;align-items:center;justify-content:center;padding:24px}
+body.need-login #login-view{display:flex}
+body.need-login header,body.need-login main{display:none !important}
+.login-card{width:min(100%,400px);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 26px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 40px rgba(15,23,42,.08)}
+.login-card h1{margin:0;font-size:22px}
+.login-card label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+.login-card input{padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.login-err{color:var(--bad);font-size:14px;font-weight:600;min-height:1em}
+.login-alt{font-size:13px;color:var(--muted);text-align:center;line-height:1.5}
+.login-alt a{color:var(--accent);font-weight:700}
+.menu-foot{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.menu-foot .who{font-size:12px;color:var(--muted);word-break:break-all}
+.inv-code{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:14px}
+.inv-code b{font-size:20px;letter-spacing:.12em;font-family:var(--font-display)}
+#inv-qr-box svg{width:170px;height:170px;border-radius:10px;border:1px solid var(--line);flex:none;background:#fff}
+/* Seleção de participantes */
+.chooser{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.choice{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--surface)}
+.choice:has(input:checked){border-color:var(--c);box-shadow:inset 4px 0 0 var(--c);background:color-mix(in srgb,var(--c) 7%,var(--surface))}
+.choice input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.choice .cn{font-weight:600;font-size:14px;line-height:1.2}
+.choice .cr{font-size:12px;color:var(--muted)}
+
+/* Tabelas */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.n{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+th.n{white-space:normal;min-width:70px;vertical-align:bottom}
+tr:last-child td{border-bottom:0}
+.who{display:flex;align-items:center;gap:8px;min-width:150px}
+.who small{display:block;color:var(--muted);font-size:12px}
+.bar-cell{min-width:140px;width:22%}
+.bad-text{color:var(--bad);font-weight:600}
+.warn-text{color:var(--warn);font-weight:600}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.tile .v{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:24px;font-weight:600;line-height:1.15}
+.tile .l{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.tile .s{font-size:12px;color:var(--muted)}
+
+.seg-ctl{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg-ctl button{border:0;background:transparent;padding:7px 14px;cursor:pointer;font-weight:600;font-size:14px;color:var(--muted)}
+.seg-ctl button+button{border-left:1px solid var(--line)}
+.seg-ctl button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.period-nav{display:flex;align-items:center;gap:8px}
+.period-label{font-weight:600;min-width:200px;text-align:center}
+
+.list{display:flex;flex-direction:column}
+.list-row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.list-row:last-child{border-bottom:0}
+.list-row .grow{flex:1;min-width:160px}
+.list-row .meta{font-size:13px;color:var(--muted)}
+.empty{padding:26px 10px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-family:var(--font-display);font-size:17px;margin-bottom:4px}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatch{width:22px;height:22px;border-radius:50%;border:2px solid transparent;background:var(--c);cursor:pointer;padding:0}
+.swatch[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--surface)}
+details summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
+.two-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:860px){.two-col{grid-template-columns:1fr}}
+
+.ro [data-write]{pointer-events:none;opacity:.45}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+
+@keyframes blink{50%{opacity:.25}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 6px var(--bad-soft)}}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important;transition:none !important}
+}
+@media (max-width:520px){
+  .now-clock,.budget-clock{font-size:16px}
+  .top-right{gap:8px}
+  .brand h1{font-size:16px;white-space:nowrap}
+  .brand{min-width:0}
+  .topbar-in{padding:10px 14px}
+  main{padding:16px 14px 50px}
+  .clock{width:190px;height:190px}
+  .turn{font-size:40px}
+  .budget-num{font-size:28px}
+  .period-label{min-width:0}
+}
+</style>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="sb.js"></script>
+</head>
+<body class="booting">
+<header class="topbar">
+  <div class="topbar-in">
+    <button class="brand" type="button" data-tab="reuniao" aria-label="Ir para a tela principal">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9.5 2.5h5"/></svg></span>
+      <h1>Cronômetro de Fala</h1>
+    </button>
+    <div class="crumb" id="crumb" hidden>
+      <span class="crumb-sep" aria-hidden="true">/</span><span id="crumb-label"></span>
+      <button class="btn ghost sm" type="button" data-tab="reuniao">Voltar à tela principal<span class="live-dot" id="crumb-live" hidden></span></button>
+    </div>
+    <div class="top-right">
+      <span class="now-clock js-clock" title="Horário atual"></span>
+      <div class="menu-wrap">
+        <button class="menu-btn" type="button" id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <nav class="menu" id="menu" aria-label="Seções" hidden>
+          <button class="tab" type="button" id="tab-reuniao" data-tab="reuniao">Tela principal<span class="live-dot" id="live-dot" hidden></span></button>
+          <button class="tab" type="button" id="tab-relatorios" data-tab="relatorios">Relatórios</button>
+          <button class="tab" type="button" id="tab-consultores" data-tab="consultores">Consultores</button>
+          <button class="tab" type="button" id="tab-configuracoes" data-tab="configuracoes">Configurações</button>
+          <div class="menu-foot"><span class="mode-chip" id="mode-chip">Carregando…</span><span class="who" id="who-email"></span><button class="btn sm" type="button" id="logout-btn" hidden>Sair da conta</button></div>
+        </nav>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="login-view">
+  <form class="login-card" id="login-form">
+    <div class="pv-eyebrow">Cronômetro de Fala</div>
+    <h1>Entrar como organizador</h1>
+    <label>E-mail<input id="login-email" type="email" autocomplete="username" required></label>
+    <label>Senha<input id="login-pass" type="password" autocomplete="current-password" required></label>
+    <div class="login-err" id="login-err" role="alert"></div>
+    <button class="btn primary" type="submit" id="login-btn">Entrar</button>
+    <p class="login-alt">É participante da reunião? Abra o link ou o QR code da <a href="fila.html">fila de fala</a> enviado pelo organizador.</p>
+  </form>
+</section>
+<main>
+  <div id="notices" class="stack"></div>
+
+  <!-- ===================== REUNIÃO ===================== -->
+  <section id="view-reuniao" class="stack" role="tabpanel" aria-labelledby="tab-reuniao">
+
+    <div id="start-panel" class="stack">
+      <div class="panel stack">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Nova reunião</div>
+            <h2>Quem participa e quais são os limites</h2>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field" style="grid-column:span 2">
+            <label for="start-title">Nome da reunião</label>
+            <input id="start-title" type="text" placeholder="Ex.: Diagnóstico – Cliente Alfa" maxlength="120">
+          </div>
+          <div class="field">
+            <label for="start-slot">Momento de fala</label>
+            <div class="input-suffix"><input id="start-slot" type="number" min="0.5" max="60" step="0.5"><span class="muted small">min</span></div>
+          </div>
+          <div class="field">
+            <label for="start-limit">Limite de fala por consultor</label>
+            <div class="input-suffix"><input id="start-limit" type="number" min="1" max="600" step="1"><span class="muted small">min</span></div>
+          </div>
+          <div class="field" style="grid-column:1/-1">
+            <label for="start-meet">Link da reunião no Google Meet (opcional)</label>
+            <input id="start-meet" type="url" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" maxlength="300">
+            <span class="hint">Com a reunião gravada, cada fala fica registrada com o momento exato na gravação.</span>
+          </div>
+        </div>
+        <div class="stack" style="gap:8px">
+          <div class="row" style="justify-content:space-between">
+            <span class="field"><label>Participantes</label></span>
+            <div class="row">
+              <button class="btn ghost sm" type="button" id="sel-all">Marcar todos</button>
+              <button class="btn ghost sm" type="button" id="sel-none">Limpar</button>
+            </div>
+          </div>
+          <div id="start-chooser" class="chooser"></div>
+          <form id="quick-add" class="row" style="margin-top:4px" data-write>
+            <div class="field" style="flex:1;min-width:180px"><label for="qa-name" class="small">Cadastrar consultor ou convidado agora</label><input id="qa-name" type="text" placeholder="Nome do consultor" maxlength="80"></div>
+            <div class="field" style="flex:1;min-width:160px"><label for="qa-role" class="small">Função ou área (opcional)</label><input id="qa-role" type="text" placeholder="Ex.: Sênior – Operações" maxlength="80"></div>
+            <button class="btn" type="submit" style="align-self:flex-end">Cadastrar e incluir</button>
+          </form>
+        </div>
+        <div class="row" style="justify-content:space-between">
+          <div class="form-error" id="start-error"></div>
+          <button class="btn primary" id="start-btn" type="button" data-write>Iniciar reunião</button>
+        </div>
+      </div>
+
+      <div class="panel stack">
+        <div class="section-head"><h3>Reuniões recentes</h3><button class="btn ghost sm" type="button" data-goto="relatorios">Ver relatórios</button></div>
+        <div id="recent" class="list"></div>
+      </div>
+    </div>
+
+    <div id="live-panel" class="stack" hidden>
+      <div class="live-head">
+        <div class="live-title">
+          <div class="eyebrow"><span class="pill bad" style="padding:1px 8px">Ao vivo</span></div>
+          <div class="title-row" id="live-title-row"><h2 id="live-title"></h2><button class="btn ghost sm" type="button" id="title-edit" data-write>Renomear</button></div>
+          <form id="title-form" class="title-form" hidden data-write>
+            <input id="title-input" type="text" maxlength="120" aria-label="Nome da reunião" required>
+            <button class="btn primary sm" type="submit">Salvar nome</button>
+            <button class="btn ghost sm" type="button" id="title-cancel">Cancelar</button>
+          </form>
+          <div class="live-meta">
+            <span>Início <b id="live-start"></b></span>
+            <span>Duração <b class="num" data-t="wall">0:00</b></span>
+            <span>Momento de fala <b id="live-slot"></b></span>
+            <span>Limite por consultor <b id="live-limit"></b></span>
+            <span id="live-rec"></span>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn sm" type="button" id="rec-mark" data-write>Marcar início da gravação</button>
+          <button class="btn sm" type="button" id="rec-toggle" data-write>Meet e gravação</button>
+          <button class="btn sm" type="button" id="adjust-toggle" data-write>Ajustar limites</button>
+          <button class="btn sm invite-btn" type="button" id="invite-btn">Fila de fala · convidar<span class="cnt" id="invite-cnt" hidden></span></button>
+          <button class="btn sm" type="button" id="sound-toggle"></button>
+          <button class="btn sm primary" type="button" id="present-btn">Modo apresentação</button>
+        </div>
+      </div>
+
+      <form id="rec-form" class="panel stack" hidden data-write>
+        <div class="form-grid">
+          <div class="field" style="grid-column:span 2"><label for="rec-meet">Link da reunião no Google Meet</label><input id="rec-meet" type="url" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" maxlength="300"></div>
+          <div class="field"><label for="rec-time">Início da gravação</label><input id="rec-time" type="time" step="1"><span class="hint">Horário em que a gravação começou, com segundos.</span></div>
+        </div>
+        <div class="row">
+          <button class="btn primary" type="submit">Salvar</button>
+          <button class="btn" type="button" id="rec-now">Gravação começou agora</button>
+          <button class="btn ghost" type="button" id="rec-cancel">Cancelar</button>
+        </div>
+      </form>
+
+      <form id="adjust-form" class="panel row" hidden data-write>
+        <div class="field"><label for="adj-slot">Momento de fala (min)</label><input id="adj-slot" type="number" min="0.5" max="60" step="0.5"></div>
+        <div class="field"><label for="adj-limit">Limite por consultor (min)</label><input id="adj-limit" type="number" min="1" max="600" step="1"></div>
+        <div class="row" style="align-self:flex-end">
+          <button class="btn primary" type="submit">Aplicar nesta reunião</button>
+          <button class="btn ghost" type="button" id="adjust-cancel">Cancelar</button>
+        </div>
+      </form>
+
+      <div id="live-body" class="stack"></div>
+
+      <div class="panel live-actions">
+        <form id="add-part" class="row" data-write>
+          <div class="field"><label for="add-part-input" class="small">Incluir participante</label>
+            <input id="add-part-input" type="text" list="add-part-list" maxlength="60" autocomplete="off" placeholder="Escolha ou digite um nome novo" required>
+            <datalist id="add-part-list"></datalist></div>
+          <button class="btn" type="submit" style="align-self:flex-end">Incluir</button>
+        </form>
+        <div class="row">
+          <button class="btn primary" type="button" id="end-btn" data-write>Encerrar reunião e ver relatório</button>
+        </div>
+      </div>
+      <p class="muted small shortcuts" style="margin:0">Atalhos: teclas <kbd>1</kbd>–<kbd>9</kbd> passam a palavra ao consultor de mesmo número; <kbd>Espaço</kbd> encerra a fala atual. Clicar em quem está falando também encerra.</p>
+      <details class="danger-zone">
+        <summary>Mais opções da reunião</summary>
+        <div class="danger-body">
+          <form id="rm-part" class="row" data-write>
+            <div class="field"><label for="rm-part-select" class="small">Remover participante desta reunião</label>
+              <select id="rm-part-select"></select></div>
+            <button class="btn danger" type="submit" style="align-self:flex-end">Remover…</button>
+          </form>
+          <p class="muted small">Descartar apaga esta reunião e todas as falas já registradas, sem gerar relatório. Não dá para desfazer.</p>
+          <button class="btn danger" type="button" id="discard-btn" data-write>Descartar reunião</button>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===================== RELATÓRIOS ===================== -->
+  <section id="view-relatorios" class="stack" role="tabpanel" aria-labelledby="tab-relatorios" hidden>
+    <div class="section-head">
+      <div class="seg-ctl" role="group" aria-label="Tipo de relatório">
+        <button type="button" data-rk="reuniao">Por reunião</button>
+        <button type="button" data-rk="semana">Semanal</button>
+        <button type="button" data-rk="mes">Mensal</button>
+      </div>
+      <div id="report-nav" class="row"></div>
+    </div>
+    <div id="report" class="stack"></div>
+  </section>
+
+  <!-- ===================== CONSULTORES ===================== -->
+  <section id="view-consultores" class="stack" role="tabpanel" aria-labelledby="tab-consultores" hidden>
+    <form id="cons-form" class="panel stack" data-write>
+      <div>
+        <div class="eyebrow" id="cons-form-eyebrow">Cadastro</div>
+        <h2 id="cons-form-title">Novo consultor</h2>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label for="cf-name">Nome</label><input id="cf-name" type="text" required maxlength="80" placeholder="Nome completo"></div>
+        <div class="field"><label for="cf-role">Função ou área</label><input id="cf-role" type="text" maxlength="80" placeholder="Ex.: Gerente – Finanças"></div>
+      </div>
+      <div class="field"><label>Cor de identificação</label><div class="swatches" id="cf-colors"></div></div>
+      <div class="row" style="justify-content:space-between">
+        <div class="form-error" id="cf-error"></div>
+        <div class="row">
+          <button class="btn ghost" type="button" id="cf-cancel" hidden>Cancelar edição</button>
+          <button class="btn primary" type="submit" id="cf-submit">Cadastrar consultor</button>
+        </div>
+      </div>
+    </form>
+    <div class="notice" id="reserved-note" hidden><span>Algumas pessoas usam vermelho, laranja ou amarelo, cores reservadas aos avisos. </span><button class="btn sm" type="button" id="fix-reserved" data-write>Trocar por outras cores</button></div>
+    <div class="panel stack">
+      <div class="section-head"><h3>Consultores ativos</h3><span class="muted small" id="cons-count"></span></div>
+      <div id="cons-list" class="list"></div>
+      <details id="cons-archived-wrap"><summary>Arquivados</summary><div id="cons-archived" class="list"></div></details>
+    </div>
+  </section>
+
+  <!-- ===================== CONFIGURAÇÕES ===================== -->
+  <section id="view-configuracoes" class="stack" role="tabpanel" aria-labelledby="tab-configuracoes" hidden>
+    <form id="settings-form" class="panel stack" data-write>
+      <div>
+        <div class="eyebrow">Padrões do escritório</div>
+        <h2>Limites de tempo</h2>
+        <p class="muted small" style="margin:4px 0 0">Valem para as próximas reuniões. Cada reunião pode ajustar os próprios limites ao começar ou durante a conversa.</p>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label for="set-slot">Momento de fala</label><div class="input-suffix"><input id="set-slot" type="number" min="0.5" max="60" step="0.5" required><span class="muted small">min</span></div><span class="hint">Duração de cada intervenção de um consultor.</span></div>
+        <div class="field"><label for="set-limit">Limite de fala por consultor</label><div class="input-suffix"><input id="set-limit" type="number" min="1" max="600" step="1" required><span class="muted small">min</span></div><span class="hint">Tempo máximo que cada consultor pode falar em uma reunião, somando todas as suas falas.</span></div>
+        <div class="field"><label for="set-warn">Aviso antecipado</label><div class="input-suffix"><input id="set-warn" type="number" min="50" max="95" step="5" required><span class="muted small">%</span></div><span class="hint">O cronômetro fica laranja ao atingir esta parte do tempo.</span></div>
+      </div>
+      <div class="row" style="justify-content:space-between">
+        <span class="form-error" id="set-error"></span>
+        <button class="btn primary" type="submit">Salvar padrões</button>
+      </div>
+    </form>
+    <div class="panel stack">
+      <h3>Neste dispositivo</h3>
+      <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="set-sound" style="width:16px;height:16px;accent-color:var(--accent)"> Tocar aviso sonoro ao chegar no aviso antecipado e ao estourar o tempo</label>
+    </div>
+    <div class="panel stack" id="example-panel" hidden>
+      <h3>Dados de exemplo</h3>
+      <p class="muted small" style="margin:0">A ferramenta veio com consultores e reuniões marcados como exemplo para mostrar os relatórios. Remova-os quando começar a usar com dados reais.</p>
+      <div><button class="btn danger" type="button" id="clear-examples" data-write>Remover dados de exemplo</button></div>
+    </div>
+    <div class="panel stack">
+      <h3>Fila de fala dos participantes</h3>
+      <p class="muted small" style="margin:0">Cada participante abre um link no próprio celular (Android ou iPhone), sem login, levanta a mão e entra na fila. A mão aparece no card da pessoa.</p>
+      <div><button class="btn" type="button" id="invite-btn2">Convidar participantes</button></div>
+    </div>
+    <div class="panel stack">
+      <h3>Backup completo</h3>
+      <p class="muted small" style="margin:0">Baixa um arquivo JSON com todos os consultores, reuniões e configurações. Serve para guardar uma cópia ou levar os dados para outra instalação da ferramenta.</p>
+      <div class="row"><button class="btn" type="button" id="backup-dl">Exportar todos os dados</button><button class="btn" type="button" id="backup-imp" data-write>Importar backup…</button><input type="file" id="backup-in" accept=".json,application/json" hidden></div>
+    </div>
+    <div class="panel stack">
+      <h3>Onde os dados ficam</h3>
+      <p class="muted small" style="margin:0" id="storage-note"></p>
+    </div>
+  </section>
+</main>
+<section id="p-view" aria-live="polite"></section>
+<dialog id="inv-dialog" aria-labelledby="inv-title">
+  <h3 id="inv-title">Convidar para a fila de fala</h3>
+  <p class="muted small" style="margin:0">Quem abrir este link vê só a tela da fila: escolhe o próprio nome e levanta a mão. Não precisa de conta nem de login. Funciona em Android, iPhone e computador.</p>
+  <div class="inv-link"><input id="inv-url" type="text" readonly value="" aria-label="Link da fila de fala"><button class="btn primary" type="button" id="inv-copy">Copiar link</button></div>
+  <div class="inv-qr"><div id="inv-qr-box"></div><p>Aponte a câmera do celular para o código, ou envie o link por mensagem, e-mail ou no chat do Meet.</p></div>
+  <div class="inv-code"><span>Código da sala: <b id="inv-code"></b></span><button class="btn sm" type="button" id="inv-regen">Gerar novo código</button></div>
+  <p class="muted small" style="margin:8px 0 0">O mesmo link vale para todas as reuniões. Gere um novo código se o link circulou para quem não deveria; o anterior para de funcionar.</p>
+  <div class="dlg-actions" style="margin-top:16px"><button class="btn" type="button" id="inv-preview">Abrir a tela do participante</button><button class="btn primary" type="button" id="inv-close">Fechar</button></div>
+</dialog>
+<dialog id="rm-dialog" aria-labelledby="rm-title">
+  <form method="dialog" id="rm-dlg-form">
+    <h3 id="rm-title">Remover participante?</h3>
+    <p id="rm-text"></p>
+    <div class="dlg-actions">
+      <button class="btn" type="button" id="rm-cancel" autofocus>Cancelar</button>
+      <button class="btn danger" type="button" id="rm-confirm">Remover da reunião</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------------- utilidades ---------------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const clone = o => JSON.parse(JSON.stringify(o));
+const pad = n => String(n).padStart(2, "0");
+function fmt(sec){ sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60; return h ? h + ":" + pad(m) + ":" + pad(s) : m + ":" + pad(s); }
+function fmtHMS(sec){ const neg = sec < 0; sec = Math.abs(Math.round(sec)); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60; return (neg ? "\u2212" : "") + pad(h) + ":" + pad(m) + ":" + pad(s); }
+function normUrl(v){ v = (v || "").trim(); if (!v) return ""; if (!/^https?:\/\//i.test(v)) v = "https://" + v; try { const u = new URL(v); return (u.protocol === "https:" || u.protocol === "http:") ? u.href : ""; } catch(e){ return ""; } }
+const dtClock = new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+function timeInputValue(ms){ const d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+/* converte "hh:mm[:ss]" para um instante no dia mais próximo do início da reunião */
+function timeToMs(val, refMs){
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec((val || "").trim()); if (!m) return null;
+  const d = new Date(refMs); d.setHours(+m[1], +m[2], +(m[3] || 0), 0);
+  let t = d.getTime(); if (t - refMs > 12 * 3600e3) t -= 864e5; else if (refMs - t > 12 * 3600e3) t += 864e5; return t;
+}
+function fmtSlot(sec){ const m = Math.floor(sec/60), s = Math.round(sec%60); return s ? (m ? m + " min " + s + " s" : s + " s") : m + " min"; }
+function fmtPct(x){ return (Math.round(x*10)/10).toLocaleString("pt-BR") + "%"; }
+const dtFull = new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+const dtDay = new Intl.DateTimeFormat("pt-BR",{weekday:"short",day:"2-digit",month:"short"});
+const dtTime = new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const dtShort = new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short"});
+const dtMonth = new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric"});
+function lsGet(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+/* Paleta de identificação: sem vermelho, laranja, amarelo ou rosa-avermelhado, que ficam reservados aos avisos */
+const COLORS = ["#2f4bd8","#15803d","#8b3fd9","#0f8b8d","#64748b","#c026d3","#1e3a8a","#4d7c0f","#6d28d9","#0e7490","#334155","#a21caf",
+  "#0369a1","#059669","#4338ca","#78716c","#7e22ce","#3f6212","#6366f1","#166534","#475569","#86198f","#5b21b6","#0891b2"];
+const RESERVED_COLORS = ["#c2410c","#b4233c","#b7791f","#be185d"];
+const isReserved = c => RESERVED_COLORS.includes(String(c || "").toLowerCase());
+const TABS = ["reuniao","relatorios","consultores","configuracoes"];
+
+/* ---------------- estado ---------------- */
+setTimeout(() => document.body.classList.remove("booting"), 12000);
+const S = {
+  isAdmin: true, pmode: false, handDocs: [], handOrder: [], handsReady: false,
+  mode: "loading",           // loading | db | local
+  loaded: false,
+  readOnly: false,
+  loadNote: null,
+  errorNote: null,
+  consultants: [],
+  meetings: [],
+  settings: { slotMin: 5, limitMin: 15, warnPct: 80 },
+  tab: "reuniao",
+  selected: new Set(lsGet("cf-selected", [])),
+  reportKind: "reuniao",
+  reportMeetingId: null,
+  weekAnchor: new Date(),
+  monthAnchor: new Date(),
+  sound: lsGet("cf-sound", true),
+  display: ["digital","analog","hourglass"].includes(lsGet("cf-display", "digital")) ? lsGet("cf-display", "digital") : "digital",
+  presenting: false,
+  editTitleId: null,
+  editConsultantId: null,
+  formColor: null,
+  lastReport: null,
+};
+
+/* ---------------- persistência ---------------- */
+let db = null, downloads = null, userCap = null;
+const LS_DATA = "cf-data-v1";
+function localLoad(){
+  const j = lsGet(LS_DATA, null);
+  if (j){ S.consultants = j.consultants || []; S.meetings = j.meetings || []; Object.assign(S.settings, j.settings || {}); }
+}
+function localSave(){ lsSet(LS_DATA, { consultants: S.consultants, meetings: S.meetings, settings: S.settings }); }
+
+const pending = new Map(), inflight = new Set();
+function queueWrite(path, data){
+  if (S.mode !== "db"){ localSave(); return; }
+  pending.set(path, data);
+  if (!inflight.has(path)) flush(path);
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function writeOnce(path, data){
+  const ref = db.doc(path);
+  if (data === null) await ref.delete(); else await ref.set(data);
+}
+async function flush(path){
+  inflight.add(path);
+  while (pending.has(path)){
+    const data = pending.get(path); pending.delete(path);
+    try { await writeOnce(path, data); }
+    catch(e){
+      const code = e && e.code;
+      if (code === "unavailable"){
+        await sleep(400 + Math.random()*900);
+        try { await writeOnce(path, data); continue; } catch(e2){ handleWriteError(e2); }
+      } else handleWriteError(e);
+    }
+  }
+  inflight.delete(path);
+}
+function handleWriteError(e){
+  const code = e && e.code;
+  if (code === "invalid_argument" || code === "not_granted"){
+    S.readOnly = true;
+    S.errorNote = "Você pode consultar os dados, mas não tem permissão para alterá-los. Peça ao dono da página acesso de Colaborador.";
+  } else if (code === "quota_exceeded"){
+    S.errorNote = "O espaço de dados desta página está cheio. Exclua reuniões antigas nos relatórios para liberar espaço.";
+  } else if (code === "revoked"){
+    S.readOnly = true;
+    S.errorNote = "O acesso a esta página mudou. Recarregue para continuar.";
+  } else {
+    S.errorNote = "Uma alteração não foi salva por falha de conexão. Verifique a internet e repita a ação.";
+  }
+  render();
+}
+function upsert(list, item){ const i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = item; else list.push(item); }
+function putConsultant(c){ upsert(S.consultants, c); queueWrite("consultants/" + c.id, c); render(); }
+function removeConsultant(id){ S.consultants = S.consultants.filter(c => c.id !== id); queueWrite("consultants/" + id, null); render(); }
+function putMeeting(m){ upsert(S.meetings, m); queueWrite("meetings/" + m.id, m); render(); }
+function removeMeeting(id){ S.meetings = S.meetings.filter(m => m.id !== id); queueWrite("meetings/" + id, null); render(); }
+function putSettings(){ queueWrite("config/settings", clone(S.settings)); render(); }
+
+let sbClient = null, room = null;
+async function initStore(){
+  sbClient = window.CF_SB ? window.CF_SB.makeClient() : null;
+  downloads = window.CF_SB ? window.CF_SB.downloads : null;
+  if (!sbClient){ S.mode = "local"; S.loaded = true; localLoad(); document.body.classList.remove("booting"); render(); return; }
+  let session = null;
+  try { session = (await sbClient.auth.getSession()).data.session; } catch(e){ session = null; }
+  document.body.classList.remove("booting");
+  if (!session){ document.body.classList.add("need-login"); setTimeout(() => { const i = $("#login-email"); if (i) i.focus(); }, 50); return; }
+  startData(session);
+}
+let dataStarted = false;
+function startData(session){
+  if (dataStarted) return; dataStarted = true;
+  document.body.classList.remove("need-login");
+  $("#who-email").textContent = (session.user && session.user.email) || ""; $("#logout-btn").hidden = false;
+  db = window.CF_SB.createDb(sbClient); room = window.CF_SB.createRoom(sbClient); S.mode = "db";
+  const got = { c:false, m:false, s:false };
+  const timer = setTimeout(() => { if (!S.loaded){ S.loadNote = "Os dados ainda não chegaram. Verifique a conexão; a página continua tentando."; render(); } }, 10000);
+  const arrived = (k) => {
+    got[k] = true;
+    if (got.c && got.m && got.s && !S.loaded){ clearTimeout(timer); S.loaded = true; S.loadNote = null; ensureRoomCode(); }
+    render();
+  };
+  const onErr = e => {
+    clearTimeout(timer); S.loaded = true; S.loadNote = null;
+    S.errorNote = e && e.code === "not_granted" ? "Sua sessão expirou ou não tem permissão. Saia da conta e entre de novo." : "Não foi possível ler os dados (" + (e && e.code || "erro") + "). Recarregue a página.";
+    render();
+  };
+  db.collection("consultants").onSnapshot(snap => { S.consultants = snap.docs.map(x => clone(x.data())); arrived("c"); }, onErr);
+  db.collection("meetings").onSnapshot(snap => { S.meetings = snap.docs.map(x => clone(x.data())); arrived("m"); }, onErr);
+  db.doc("config/settings").onSnapshot(snap => { if (snap.exists) Object.assign(S.settings, clone(snap.data())); if (S.settings.roomCode) room.setCode(S.settings.roomCode); arrived("s"); }, onErr);
+  room.onHands(list => {
+    S.handDocs = list;
+    const before = S.handOrder.slice(); updateHands();
+    if (S.handsReady && S.sound && S.handOrder.some(pid => !before.includes(pid))) beep(1, 660);
+    S.handsReady = true; render();
+  });
+}
+function newRoomCode(){
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = new Uint8Array(6); crypto.getRandomValues(b);
+  return [...b].map(x => A[x % A.length]).join("");
+}
+function ensureRoomCode(){
+  if (S.mode !== "db" || S.settings.roomCode) return;
+  S.settings.roomCode = newRoomCode(); room.setCode(S.settings.roomCode); putSettings();
+}
+function filaUrl(){
+  const base = location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "");
+  return base + "fila.html?sala=" + encodeURIComponent(S.settings.roomCode || "");
+}
+$("#login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("#login-btn"), err = $("#login-err"); err.textContent = ""; btn.disabled = true; btn.textContent = "Entrando…";
+  try {
+    const { data, error } = await sbClient.auth.signInWithPassword({ email: $("#login-email").value.trim(), password: $("#login-pass").value });
+    if (error) throw error;
+    $("#login-pass").value = ""; startData(data.session);
+  } catch(ex){
+    err.textContent = /invalid/i.test(String(ex && ex.message)) ? "E-mail ou senha incorretos." : "Não foi possível entrar agora. Verifique a internet e tente de novo.";
+  } finally { btn.disabled = false; btn.textContent = "Entrar"; }
+});
+$("#logout-btn").addEventListener("click", async () => { try { await sbClient.auth.signOut(); } catch(e){} location.reload(); });
+
+/* ---------------- fila de fala: lado do administrador ---------------- */
+function updateHands(){
+  const m = liveMeeting();
+  if (!m){ if (S.handOrder.length) S.handOrder = []; return; }
+  const ids = new Set(m.participants.map(p => p.id)), at = {}, raised = new Set();
+  S.handDocs.forEach(d => { if (d.raised && d.mid === m.id && ids.has(d.pid)){ raised.add(d.pid); at[d.pid] = Math.min(at[d.pid] || Infinity, d.at || 0); } });
+  let order = S.handOrder.filter(pid => raised.has(pid));
+  order = order.concat([...raised].filter(pid => !order.includes(pid)).sort((a, b) => at[a] - at[b]));
+  if (order.join() !== S.handOrder.join()) S.handOrder = order;
+}
+function lowerHand(pid){
+  let any = false;
+  S.handDocs.filter(d => d.pid === pid && d.raised).forEach(d => { d.raised = false; d.at = 0; any = true; });
+  if (any && room) room.lower(pid).catch(() => {});
+  updateHands();
+}
+let pubSig = "";
+function syncPub(){
+  if (S.mode !== "db" || S.pmode || !S.isAdmin || !S.loaded) return;
+  const m = liveMeeting(), o = m && openSeg(m);
+  const st = m ? { mid: m.id, title: m.title, participants: m.participants.map(p => { const c = consultantInfo(p.id, p); return { id: p.id, name: c.name, color: c.color }; }), speaker: o ? { pid: o.c } : null, order: S.handOrder.slice() }
+               : { mid: null, title: "", participants: [], speaker: null, order: [] };
+  if (!room || !S.settings.roomCode) return;
+  const sig = S.settings.roomCode + JSON.stringify(st); if (sig === pubSig) return; pubSig = sig;
+  room.publish(st).catch(() => { pubSig = ""; });
+}
+function handNames(m){ return S.handOrder.map(pid => { const p = m.participants.find(x => x.id === pid); return p ? consultantInfo(p.id, p) : null; }).filter(Boolean); }
+let handSig = "";
+function drawHands(m){
+  const names = handNames(m), sig = names.map(n => n.id + n.name).join("|") + "|" + (openSeg(m) ? "o" : "-");
+  const cnt = $("#invite-cnt"); if (cnt){ cnt.hidden = !names.length; cnt.textContent = "✋ " + names.length; }
+  m.participants.forEach(p => {
+    const card = document.querySelector('.pcard[data-cid="' + p.id + '"]'); if (!card) return;
+    const pos = S.handOrder.indexOf(p.id) + 1, h = card.querySelector(".hand");
+    if (h){ h.hidden = !pos; const b = h.querySelector("b"); if (b && b.textContent !== String(pos)) b.textContent = pos || ""; }
+    card.classList.toggle("has-hand", !!pos);
+  });
+  if (sig === handSig) return; handSig = sig;
+  const strip = $("#queue-strip");
+  if (strip){
+    strip.hidden = !names.length;
+    strip.innerHTML = names.length ? '<span class="qt">✋ Fila de fala</span>' + names.map((c, i) => '<span class="queue-chip" style="--c:' + esc(c.color) + '"><span class="n">' + (i + 1) + 'º</span>' + esc(c.name) + '<button type="button" data-qlow="' + esc(c.id) + '" data-write aria-label="Baixar a mão de ' + esc(c.name) + '" title="Baixar a mão">✕</button></span>').join("") +
+      '<button class="btn sm primary" type="button" data-qcall data-write>Chamar ' + esc(names[0].name.split(" ")[0]) + " ▸</button>" : "";
+  }
+  const nx = $("#st-next");
+  if (nx){ nx.classList.toggle("on", !!names.length); nx.textContent = names.length ? "✋ Próximo: " + names[0].name.split(" ")[0] + (names.length > 1 ? " (+" + (names.length - 1) + ")" : "") : ""; }
+}
+
+/* ---------------- fila de fala: tela do participante ---------------- */
+const P = { started: false, uid: null, pub: null, got: false, docs: [], note: "" };
+function applyPMode(){ window.open(filaUrl(), "_blank", "noopener"); }
+async function startParticipant(){
+  if (P.started){ renderP(); return; }
+  P.started = true; renderP();
+  try { P.uid = userCap ? await userCap.id() : null; } catch(e){ P.uid = null; }
+  const fail = e => { P.note = "Não foi possível acompanhar a fila agora (" + ((e && e.code) || "erro") + "). Recarregue a página."; renderP(); };
+  setTimeout(() => { if (!P.got){ P.note = "Ainda conectando… confira a internet; a tela continua tentando."; renderP(); } }, 10000);
+  if (db){
+    db.doc("pub/state").onSnapshot(sn => { P.pub = sn.exists ? sn.data() : null; P.got = true; P.note = ""; renderP(); }, fail);
+    db.collection("queue").onSnapshot(sn => { P.docs = sn.docs.map(x => Object.assign({ id: x.id }, x.data())); renderP(); }, fail);
+  }
+}
+function pMine(){ return P.uid ? P.docs.find(d => d.id === P.uid) || null : null; }
+let pWriting = Promise.resolve();
+function pWrite(data){
+  if (!db || !P.uid) return;
+  const i = P.docs.findIndex(d => d.id === P.uid), nd = Object.assign({ id: P.uid }, data);
+  if (i >= 0) P.docs[i] = nd; else P.docs.push(nd);
+  renderP();
+  pWriting = pWriting.then(() => db.doc("queue/" + P.uid).set(data)).catch(e => {
+    P.note = (e && e.code === "invalid_argument") ? "Você não tem permissão para entrar na fila. Peça ao organizador para liberar o acesso de Colaborador." : "Não foi possível enviar agora. Tente de novo."; renderP();
+  });
+}
+function renderP(){
+  const box = $("#p-view"); if (!box || !S.pmode) return;
+  const pub = P.pub, live = pub && pub.mid, parts = (pub && pub.participants) || [];
+  const byId = id => parts.find(x => x.id === id);
+  const mine = pMine(), me = live && mine && byId(mine.pid) ? mine : null;
+  const raised = !!(me && mine.raised && mine.mid === pub.mid);
+  const order = (pub && pub.order) || [], pos = raised ? order.indexOf(mine.pid) + 1 : 0;
+  let h = '<div class="pv"><div class="pv-top"><div><div class="pv-eyebrow">Fila de fala</div><h1 class="pv-title">' + esc(live ? pub.title : "Aguardando a reunião") + "</h1></div>" + (live ? '<span class="pv-live">AO VIVO</span>' : "") + "</div>";
+  if (S.isAdmin) h += '<div class="pv-preview"><span>Pré-visualização do participante</span><button type="button" id="p-back">Voltar à ferramenta</button></div>';
+  if (P.note) h += '<div class="pv-card pv-note">' + esc(P.note) + "</div>";
+  if (!P.got && !P.note) h += '<div class="pv-empty">Conectando…</div>';
+  else if (!P.uid) h += '<div class="pv-card pv-note">Entre com a sua conta do Claude para participar da fila.</div>';
+  else if (!live) h += '<div class="pv-card pv-empty">Nenhuma reunião em andamento. Esta tela atualiza sozinha quando a reunião começar.</div>';
+  else if (!me){
+    h += '<div class="pv-card"><b style="font-size:18px">Quem é você?</b><p class="pv-note" style="text-align:left;margin:4px 0 12px">Escolha seu nome para levantar a mão nesta reunião.</p><div class="pv-pick">' +
+      parts.map(x => '<button type="button" data-pick="' + esc(x.id) + '" style="--c:' + esc(x.color) + '">' + esc(x.name) + "</button>").join("") + "</div></div>";
+  } else {
+    const sp = pub.speaker && byId(pub.speaker.pid), itsMe = !!(sp && sp.id === mine.pid);
+    if (sp) h += '<div class="pv-card pv-speaker' + (itsMe ? " me" : "") + '" style="--c:' + esc(sp.color) + '"><small>' + (itsMe ? "Sua vez" : "Falando agora") + "</small><b>" + esc(itsMe ? "Você está com a palavra" : sp.name) + "</b></div>";
+    else h += '<div class="pv-card pv-empty">Ninguém está falando agora.</div>';
+    h += '<button type="button" class="pv-hand' + (raised ? " on" : "") + '" id="p-hand"><span class="em">✋</span><span>' + (raised ? "Baixar a mão" : "Levantar a mão") + "</span></button>";
+    if (raised) h += '<div class="pv-pos">' + (pos ? "Você é " + pos + "º na fila" : "Mão levantada") + "</div>";
+    h += '<div class="pv-q"><h2>Fila (' + order.length + ")</h2>" + (order.length ? order.map((pid, i) => { const x = byId(pid); return x ? '<div class="pv-row' + (pid === mine.pid ? " me" : "") + '" style="--c:' + esc(x.color) + '"><span class="n">' + (i + 1) + "º</span><span>" + esc(x.name) + "</span>" + (pid === mine.pid ? '<span class="you">você</span>' : "") + "</div>" : ""; }).join("") : '<div class="pv-empty">Ninguém com a mão levantada.</div>') + "</div>";
+    h += '<div class="pv-foot"><span>Você está como <b>' + esc(byId(mine.pid).name) + '</b></span><button type="button" id="p-change">Não sou eu</button></div>';
+  }
+  h += "</div>";
+  if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; }
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest && e.target.closest("#p-view [data-pick], #p-hand, #p-change, #p-back"); if (!t || !S.pmode) return;
+  const pub = P.pub; if (!pub || !pub.mid) return;
+  if (t.dataset.pick){ pWrite({ pid: t.dataset.pick, raised: false, at: 0, mid: pub.mid }); return; }
+  if (t.id === "p-change"){ pWrite({ pid: null, raised: false, at: 0, mid: pub.mid }); return; }
+  if (t.id === "p-back"){ location.hash = ""; return; }
+  if (t.id === "p-hand"){
+    const mine = pMine(); if (!mine || !mine.pid) return;
+    const on = !(mine.raised && mine.mid === pub.mid);
+    pWrite({ pid: mine.pid, raised: on, at: Date.now(), mid: pub.mid });
+  }
+});
+
+
+/* ---------------- domínio ---------------- */
+const byStart = (a, b) => b.startedAt - a.startedAt;
+function liveMeeting(){ return S.meetings.filter(m => m.status === "live").sort(byStart)[0] || null; }
+function endedMeetings(){ return S.meetings.filter(m => m.status === "ended").sort(byStart); }
+function activeConsultants(){ return S.consultants.filter(c => !c.archived).sort((a,b) => a.name.localeCompare(b.name, "pt-BR")); }
+function consultantInfo(id, fallback){
+  const c = S.consultants.find(x => x.id === id);
+  return { id, name: c ? c.name : (fallback && fallback.name) || "Consultor removido", role: c ? (c.role || "") : (fallback && fallback.role) || "", color: c ? c.color : (fallback && fallback.color) || "#64748b" };
+}
+function segDur(seg, m, now){ const end = seg.e != null ? seg.e : (m.endedAt || now); return Math.max(0, (end - seg.s) / 1000); }
+function openSeg(m){ return m.segments.find(s => s.e == null) || null; }
+function spoken(m, now){
+  const map = {}; let total = 0;
+  m.participants.forEach(p => map[p.id] = { sec: 0, turns: 0, over: 0, longest: 0 });
+  m.segments.forEach(s => {
+    const d = segDur(s, m, now);
+    const r = map[s.c] || (map[s.c] = { sec: 0, turns: 0, over: 0, longest: 0 });
+    r.sec += d; r.turns++; if (d > m.slotSec) r.over++; if (d > r.longest) r.longest = d;
+    total += d;
+  });
+  return { map, total };
+}
+function nextColor(){
+  const used = new Set(activeConsultants().map(c => c.color));
+  return COLORS.find(c => !used.has(c)) || COLORS[S.consultants.length % COLORS.length];
+}
+function makeConsultant(name, role, color){
+  return { id: uid(), name: name.trim(), role: (role || "").trim(), color: color || nextColor(), archived: false, createdAt: Date.now() };
+}
+
+/* ---------------- áudio ---------------- */
+let actx = null;
+function unlockAudio(){
+  if (!actx){ try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ actx = null; } }
+  if (actx && actx.state === "suspended") actx.resume().catch(() => {});
+}
+document.addEventListener("pointerdown", unlockAudio);
+document.addEventListener("keydown", unlockAudio);
+function beep(times, freq){
+  if (!S.sound || !actx) return;
+  try {
+    const t0 = actx.currentTime;
+    for (let i = 0; i < times; i++){
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sine"; o.frequency.value = freq || 880;
+      const t = t0 + i * 0.28;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.22);
+    }
+  } catch(e){}
+}
+
+/* ---------------- toast & botões de confirmação ---------------- */
+let toastT = null;
+function toast(msg){
+  let t = $(".toast"); if (!t){ t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status"); document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
+}
+function armed(btn, confirmLabel, fn, minDelay){
+  if (btn.dataset.armed === "1"){
+    if (minDelay && Date.now() - Number(btn.dataset.armedAt || 0) < minDelay) return; // ignora duplo clique
+    btn.dataset.armed = ""; btn.classList.remove("armed"); btn.textContent = btn.dataset.label; fn(); return;
+  }
+  btn.dataset.armedAt = String(Date.now());
+  btn.dataset.label = btn.textContent; btn.dataset.armed = "1"; btn.classList.add("armed"); btn.textContent = confirmLabel;
+  setTimeout(() => { if (btn.dataset.armed === "1"){ btn.dataset.armed = ""; btn.classList.remove("armed"); btn.textContent = btn.dataset.label; } }, 4000);
+}
+
+/* preserva o que o usuário está digitando quando uma área é redesenhada */
+function preserve(container, fn){
+  const vals = {}; const act = document.activeElement; let focusId = null, sel = null;
+  $$("input,select", container).forEach(i => { if (i.id) vals[i.id] = i.type === "checkbox" ? i.checked : i.value; });
+  if (act && container.contains(act) && act.id){ focusId = act.id; try { sel = [act.selectionStart, act.selectionEnd]; } catch(e){} }
+  fn();
+  Object.keys(vals).forEach(id => { const i = document.getElementById(id); if (i && container.contains(i)){ if (i.type === "checkbox") i.checked = vals[id]; else i.value = vals[id]; } });
+  if (focusId){ const i = document.getElementById(focusId); if (i){ i.focus(); if (sel && sel[0] != null) try { i.setSelectionRange(sel[0], sel[1]); } catch(e){} } }
+}
+
+/* ---------------- render geral ---------------- */
+function render(){
+  if (S.pmode){ renderP(); return; }
+  updateHands();
+  document.body.classList.toggle("ro", S.readOnly);
+  // abas
+  TABS.forEach(t => {
+    if (S.tab === t) $("#tab-" + t).setAttribute("aria-current", "page"); else $("#tab-" + t).removeAttribute("aria-current");
+    $("#view-" + t).hidden = S.tab !== t;
+  });
+  const live = liveMeeting();
+  $("#live-dot").hidden = !live;
+  $("#crumb").hidden = S.tab === "reuniao";
+  $("#crumb-label").textContent = { relatorios: "Relatórios", consultores: "Consultores", configuracoes: "Configurações" }[S.tab] || "";
+  $("#crumb-live").hidden = !live;
+  // modo
+  const chip = $("#mode-chip");
+  if (S.mode === "loading" || (S.mode === "db" && !S.loaded)) chip.textContent = "Carregando…";
+  else if (S.readOnly) chip.textContent = "Somente leitura";
+  else chip.textContent = S.mode === "db" ? "Dados compartilhados" : "Dados só neste navegador";
+  // avisos
+  const notes = [];
+  if (S.loadNote) notes.push('<div class="notice">' + esc(S.loadNote) + "</div>");
+  if (S.errorNote) notes.push('<div class="notice">' + esc(S.errorNote) + ' <button class="btn ghost sm" type="button" id="dismiss-err">Fechar</button></div>');
+  if (S.mode === "local") notes.push('<div class="notice info">Sem conexão com o banco de dados: as alterações ficam só neste navegador até a conexão voltar. Verifique a internet e recarregue a página para ver as mesmas reuniões e relatórios.</div>');
+  $("#notices").innerHTML = notes.join("");
+
+  if (S.tab === "reuniao") renderMeetingTab(live);
+  if (S.tab === "relatorios") renderReports();
+  if (S.tab === "consultores") renderConsultants();
+  if (S.tab === "configuracoes") renderSettings();
+  syncPub();
+}
+
+/* ---------------- aba Reunião ---------------- */
+let renderedLiveKey = null;
+function renderMeetingTab(live){
+  $("#start-panel").hidden = !!live;
+  $("#live-panel").hidden = !live;
+  if (!live){
+    renderedLiveKey = null; if (S.presenting) setPresenting(false);
+    const tf = $("#title-form"); if (tf){ tf.hidden = true; $("#live-title-row").hidden = false; }
+    renderStart(); return;
+  }
+  renderLive(live);
+}
+
+function renderStart(){
+  const slot = $("#start-slot"), limit = $("#start-limit");
+  if (document.activeElement !== slot && !slot.dataset.touched) slot.value = S.settings.slotMin;
+  if (document.activeElement !== limit && !limit.dataset.touched) limit.value = S.settings.limitMin;
+  if (!$("#start-title").value && document.activeElement !== $("#start-title")) $("#start-title").placeholder = "Reunião de " + dtShort.format(new Date());
+  const list = activeConsultants();
+  // remove seleções de quem não existe mais
+  const ids = new Set(list.map(c => c.id)); [...S.selected].forEach(id => { if (!ids.has(id)) S.selected.delete(id); });
+  const box = $("#start-chooser");
+  if (!list.length){
+    box.innerHTML = '<div class="empty" style="grid-column:1/-1"><b>Nenhum consultor cadastrado</b>Cadastre o primeiro logo abaixo ou na aba Consultores.</div>';
+  } else {
+    box.innerHTML = list.map(c => '<label class="choice" style="--c:' + esc(c.color) + '"><input type="checkbox" data-sel="' + esc(c.id) + '"' + (S.selected.has(c.id) ? " checked" : "") + '><span><span class="cn">' + esc(c.name) + '</span>' + (c.role ? '<br><span class="cr">' + esc(c.role) + "</span>" : "") + "</span></label>").join("");
+  }
+  const rec = endedMeetings().slice(0, 5);
+  $("#recent").innerHTML = rec.length ? rec.map(m => {
+    const sp = spoken(m, m.endedAt);
+    return '<div class="list-row"><div class="grow"><div style="font-weight:600">' + esc(m.title) + '</div><div class="meta">' + esc(dtFull.format(new Date(m.startedAt))) + " · " + m.participants.length + " participantes · limite de " + fmt(m.limitSec) + " por consultor</div></div>" +
+      '<span class="num">' + fmt(sp.total) + ' <span class="muted small">de fala</span></span>' + pillHTML(meetingState(m, sp)) +
+      '<button class="btn sm" type="button" data-open-report="' + esc(m.id) + '">Relatório</button></div>';
+  }).join("") : '<div class="empty">As reuniões encerradas aparecem aqui.</div>';
+}
+
+function personState(sec, m){ const p = sec / m.limitSec * 100; return p >= 100 ? "bad" : p >= (m.warnPct || 80) ? "warn" : "ok"; }
+function meetingState(m, sp){
+  let over = 0, warn = 0; const overNames = [];
+  m.participants.forEach(p => { const sec = (sp.map[p.id] || { sec: 0 }).sec, st = personState(sec, m); if (st === "bad"){ over++; overNames.push(consultantInfo(p.id, p).name); } else if (st === "warn") warn++; });
+  return { st: over ? "bad" : warn ? "warn" : "ok", over, warn, overNames };
+}
+function pillHTML(ms){
+  const txt = ms.st === "bad" ? ms.over + (ms.over === 1 ? " consultor acima do limite" : " consultores acima do limite")
+    : ms.st === "warn" ? ms.warn + (ms.warn === 1 ? " perto do limite" : " perto do limite") : "Todos dentro do limite";
+  return '<span class="pill ' + ms.st + '">' + txt + "</span>";
+}
+
+function startMeeting(){
+  const err = $("#start-error"); err.textContent = "";
+  const parts = activeConsultants().filter(c => S.selected.has(c.id));
+  if (!parts.length){ err.textContent = "Marque pelo menos um participante."; return; }
+  const slot = parseFloat($("#start-slot").value), limit = parseFloat($("#start-limit").value);
+  if (!(slot > 0)){ err.textContent = "Informe um momento de fala maior que zero."; return; }
+  if (!(limit > 0)){ err.textContent = "Informe um limite por consultor maior que zero."; return; }
+  if (liveMeeting()){ err.textContent = "Já existe uma reunião em andamento."; return; }
+  const now = Date.now();
+  const title = $("#start-title").value.trim() || ("Reunião de " + dtShort.format(new Date(now)));
+  const m = { id: uid(), title, startedAt: now, endedAt: null, status: "live",
+    slotSec: Math.round(slot * 60), limitSec: Math.round(limit * 60), warnPct: S.settings.warnPct || 80,
+    participants: parts.map(c => ({ id: c.id, name: c.name, role: c.role || "", color: c.color })), segments: [],
+    meetUrl: normUrl($("#start-meet").value), recStart: null };
+  if ($("#start-meet").value.trim() && !m.meetUrl){ err.textContent = "O link do Meet não parece um endereço válido."; return; }
+  $("#start-title").value = ""; $("#start-meet").value = ""; $("#start-slot").dataset.touched = ""; $("#start-limit").dataset.touched = "";
+  putMeeting(m);
+}
+
+function cardHTML(m, p, i){
+  const c = consultantInfo(p.id, p);
+  return '<button type="button" class="pcard" data-cid="' + esc(p.id) + '" style="--c:' + esc(c.color) + '" data-write>' +
+    '<span class="hand" hidden><span class="wave" aria-hidden="true">✋</span><b></b></span>' +
+    '<span class="speaking-chip">FALANDO</span>' +
+    (i < 9 ? '<span class="key">' + (i + 1) + "</span>" : "") +
+    '<span class="pname">' + esc(c.name) + "</span>" + (c.role ? '<span class="prole">' + esc(c.role) + "</span>" : "") +
+    '<span class="pstats"><span class="ptot" data-t="tot-' + esc(p.id) + '">0:00</span><span class="plim">de ' + fmt(m.limitSec) + "</span></span>" +
+    '<span class="bar"><span class="fill" data-bar="lim-' + esc(p.id) + '"></span></span>' +
+    '<span class="pfoot"><span class="pleft" data-t="left-' + esc(p.id) + '"></span><span class="pturns" data-t="turns-' + esc(p.id) + '">0 falas</span></span>' +
+    "</button>";
+}
+
+function displaySelHTML(cls){
+  return '<div class="seg-ctl ' + cls + '" role="group" aria-label="Tipo de mostrador">' +
+    [["digital","Números"],["analog","Ponteiros"],["hourglass","Ampulheta"]].map(o => '<button type="button" data-display="' + o[0] + '" aria-pressed="' + (S.display === o[0]) + '">' + o[1] + "</button>").join("") + "</div>";
+}
+function renderLive(m){
+  $("#live-title").textContent = m.title;
+  $("#live-start").textContent = dtTime.format(new Date(m.startedAt));
+  $("#live-slot").textContent = fmtSlot(m.slotSec);
+  $("#live-limit").textContent = fmtSlot(m.limitSec);
+  $("#live-rec").innerHTML = (m.meetUrl ? '<a href="' + esc(m.meetUrl) + '" target="_blank" rel="noopener">Abrir no Meet</a> · ' : "") +
+    (m.recStart ? 'Gravação desde <b>' + esc(dtClock.format(new Date(m.recStart))) + "</b>" : '<span style="color:var(--warn);font-weight:600">Início da gravação não marcado</span>');
+  $("#rec-mark").hidden = !!m.recStart;
+  $("#sound-toggle").textContent = S.sound ? "Som ligado" : "Som desligado";
+  $("#sound-toggle").setAttribute("aria-pressed", String(S.sound));
+  const open = openSeg(m);
+  const key = S.display + "|" + m.id + "|" + m.slotSec + "|" + m.limitSec + "|" + m.participants.map(p => p.id).join(",") + "|" + (open ? open.c + open.s : "-") + "|" + S.consultants.map(c => c.id + c.name + c.color + c.role).join();
+  // seleção de inclusão
+  const inIds = new Set(m.participants.map(p => p.id));
+  const others = activeConsultants().filter(c => !inIds.has(c.id));
+  const dl = $("#add-part-list"), dlKey = others.map(c => c.id + c.name).join("|");
+  if (dl.dataset.k !== dlKey){ dl.dataset.k = dlKey; dl.innerHTML = others.map(c => '<option value="' + esc(c.name) + '"></option>').join(""); }
+  const rsel = $("#rm-part-select"), rprev = rsel.value;
+  rsel.innerHTML = m.participants.map(p => '<option value="' + esc(p.id) + '">' + esc(consultantInfo(p.id, p).name) + "</option>").join("");
+  if (m.participants.some(p => p.id === rprev)) rsel.value = rprev;
+  rsel.disabled = !m.participants.length;
+
+  if (key !== renderedLiveKey){
+    renderedLiveKey = key;
+    const n = m.participants.length;
+    $("#live-body").innerHTML =
+      '<div class="panel" id="budget">' +
+        '<div class="budget-top"><div class="budget-lead"><svg id="donut" class="donut" viewBox="0 0 42 42" role="img" aria-label="Participação de cada um no tempo de fala"></svg><div><div class="eyebrow">Tempo de fala da reunião</div><div class="budget-num"><span data-t="total">0:00</span> <span class="of">· limite de ' + fmt(m.limitSec) + " por consultor</span></div><div class=\"donut-legend\" id=\"donut-legend\"></div></div></div>" +
+        '<div class="budget-side">' + displaySelHTML("budget-sel present-only") + '<span class="budget-clock js-clock present-only"></span><span data-t="budgetpill"></span><span class="muted small" data-t="remaining"></span>' +
+        '<button class="btn sm present-only" type="button" id="exit-present" aria-label="Sair da apresentação">Sair<span class="exit-long">&nbsp;da apresentação</span> <kbd class="exit-long">Esc</kbd></button></div></div>' +
+      "</div>" +
+      '<div class="stage-grid">' +
+        '<section class="panel stage" id="stage" data-state="idle">' +
+          '<div class="stage-top"><div class="eyebrow">Tempo restante da fala · momento de ' + fmtSlot(m.slotSec) + "</div>" + displaySelHTML("") + "</div>" +
+          '<div class="stage-visual" id="stage-visual">' + visualHTML(m) + "</div>" +
+          '<div class="stage-foot">' +
+            '<div class="stage-info"><div class="st-who"><span class="dot"></span><span id="st-name"></span></div><div class="st-status" id="st-status"></div><div class="st-total" id="st-total"></div></div>' +
+            '<div class="st-next" id="st-next"></div><div class="stage-actions"><button type="button" class="btn primary" data-act="stop" data-write' + (open ? "" : ' style="visibility:hidden" tabindex="-1" aria-hidden="true"') + '>Encerrar fala <kbd>Espaço</kbd></button></div>' +
+          "</div>" +
+        "</section>" +
+        '<section class="names"><div class="queue-strip" id="queue-strip" hidden></div><div class="eyebrow">Clique no nome de quem vai falar</div><div class="people" id="people">' +
+          m.participants.map((p, i) => cardHTML(m, p, i)).join("") + "</div></section>" +
+      "</div>" +
+      '<section class="panel" id="tl-panel"><div class="section-head"><h3>Linha do tempo</h3><span class="muted small">Cada faixa é uma fala; listrada quando passou do momento</span></div><div data-timeline></div></section>';
+    stageCache = {};
+  }
+  tick(true);
+  drawStage(Date.now());
+}
+
+/* ---------- mostradores ---------- */
+const REDUCED_MOTION = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(e){ return false; } })();
+const SVGNS = 'xmlns="http://www.w3.org/2000/svg"';
+function visualHTML(m){
+  const slot = m.slotSec;
+  if (S.display === "analog"){
+    const cx = 150, cy = 150, R = 132;
+    const steps = [10,15,30,60,120,300,600,900,1800,3600];
+    const step = steps.find(s => slot / s <= 8) || 3600;
+    let ticks = "";
+    for (let i = 0; i < 60; i++){
+      const a = i / 60 * 2 * Math.PI, x1 = cx + Math.sin(a) * R * 0.94, y1 = cy - Math.cos(a) * R * 0.94, x2 = cx + Math.sin(a) * R * 0.99, y2 = cy - Math.cos(a) * R * 0.99;
+      ticks += '<line class="an-tick" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/>';
+    }
+    let labels = "";
+    for (let v = 0; v < slot - 0.001; v += step){
+      const a = v / slot * 2 * Math.PI;
+      const x1 = cx + Math.sin(a) * R * 0.86, y1 = cy - Math.cos(a) * R * 0.86, x2 = cx + Math.sin(a) * R * 0.99, y2 = cy - Math.cos(a) * R * 0.99;
+      const lx = cx + Math.sin(a) * R * 0.72, ly = cy - Math.cos(a) * R * 0.72;
+      ticks += '<line class="an-tick major" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/>';
+      labels += '<text class="an-label" x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '">' + (step >= 60 ? v / 60 : fmt(v)) + "</text>";
+    }
+    return '<svg ' + SVGNS + ' viewBox="0 0 300 300" role="img" aria-label="Relógio de ponteiros com o tempo restante">' +
+      '<circle class="an-face" cx="150" cy="150" r="' + (R + 8) + '"/>' +
+      '<path class="an-sector" id="an-sector" d=""/>' + ticks + labels +
+      '<rect class="an-text-bg" x="104" y="186" width="92" height="36" rx="8"/><text class="an-text" id="an-text" x="150" y="204"></text>' +
+      '<line class="an-hand" id="an-hand" x1="150" y1="150" x2="150" y2="' + (150 - R * 0.8) + '"/>' +
+      '<line class="an-sec" id="an-sec" x1="150" y1="168" x2="150" y2="' + (150 - R * 0.9) + '"/>' +
+      '<circle class="an-cap" cx="150" cy="150" r="8"/></svg>' +
+      '<div class="muted small an-help" style="margin-top:6px">O setor colorido é o tempo que resta; os números marcam minutos restantes. O ponteiro fino conta os segundos.</div>';
+  }
+  if (S.display === "hourglass"){
+    const glass = "M44,30 H156 C156,98 106,122 104,150 C106,178 156,202 156,270 H44 C44,202 94,178 96,150 C94,122 44,98 44,30 Z";
+    return '<svg ' + SVGNS + ' viewBox="0 0 200 300" class="hg-svg" role="img" aria-label="Ampulheta com o tempo restante">' +
+      '<defs><clipPath id="hg-clip"><path d="' + glass + '"/></clipPath></defs>' +
+      '<g id="hg-body">' +
+      '<path class="hg-glass" d="' + glass + '"/>' +
+      '<g clip-path="url(#hg-clip)"><rect class="hg-sand" id="hg-top" x="0" y="52" width="200" height="98"/><path class="hg-sand" id="hg-bot" d=""/>' +
+      '<line class="hg-stream" id="hg-stream" x1="100" y1="148" x2="100" y2="268"/></g>' +
+      '<path d="' + glass + '" fill="none" stroke="var(--ink)" stroke-width="2.5" opacity=".9"/>' +
+      '<line class="hg-post" x1="32" y1="26" x2="32" y2="274"/><line class="hg-post" x1="168" y1="26" x2="168" y2="274"/>' +
+      '<rect class="hg-plate" x="22" y="14" width="156" height="14" rx="4"/><rect class="hg-plate" x="22" y="272" width="156" height="14" rx="4"/>' +
+      "</g></svg>" +
+      '<div class="hg-time" id="hg-time"></div><div class="hg-flips" id="hg-flips"></div>';
+  }
+  return '<div class="dg"><div class="dg-time" id="dg-time">' + fmt(slot) + '</div><div class="dg-bar"><span id="dg-fill" style="width:100%"></span></div>' +
+    '<div class="dg-scale"><span>0:00</span><span>' + fmt(slot) + "</span></div></div>";
+}
+
+let stageCache = {};
+function setAttr(id, attr, val){ const k = id + attr; if (stageCache[k] === val) return; stageCache[k] = val; const e = document.getElementById(id); if (e) e.setAttribute(attr, val); }
+function setText(id, val){ const k = id + "#"; if (stageCache[k] === val) return; stageCache[k] = val; const e = document.getElementById(id); if (e) e.textContent = val; }
+function sectorPath(frac){
+  const cx = 150, cy = 150, R = 132;
+  if (frac <= 0.0005) return "";
+  if (frac >= 0.9995) return "M150,18 A132,132 0 1 1 149.99,18 Z";
+  const a = frac * 2 * Math.PI, ex = cx + Math.sin(a) * R, ey = cy - Math.cos(a) * R;
+  return "M150,150 L150,18 A132,132 0 " + (frac > 0.5 ? 1 : 0) + " 1 " + ex.toFixed(2) + "," + ey.toFixed(2) + " Z";
+}
+function emOf(str){ let em = 0; for (const ch of str) em += /\d/.test(ch) ? 0.72 : ch === ":" ? 0.36 : 0.65; return Math.round(em * 100) / 100; }
+function drawStage(now){
+  const stage = document.getElementById("stage");
+  const m = liveMeeting();
+  if (!stage || !m || S.tab !== "reuniao") return;
+  const slot = m.slotSec, warnPct = m.warnPct || 80;
+  const open = openSeg(m);
+  const d = open ? segDur(open, m, now) : 0;
+  const rem = slot - d, over = Math.max(0, -rem);
+  const frac = open ? Math.max(0, rem) / slot : 1;
+  const st = !open ? "idle" : d >= slot ? "bad" : d >= slot * warnPct / 100 ? "warn" : "ok";
+  const who = open ? consultantInfo(open.c, m.participants.find(p => p.id === open.c)) : null;
+  if (stageCache.state !== st || stageCache.who !== (who && who.color)){
+    stageCache.state = st; stageCache.who = who && who.color;
+    stage.dataset.state = st;
+    stage.style.setProperty("--sc", st === "ok" ? who.color : st === "warn" ? "var(--warn)" : st === "bad" ? "var(--bad)" : "var(--muted)");
+  }
+  const big = !open ? fmt(slot) : rem > 0 ? fmt(Math.ceil(rem - 1e-9)) : "−" + fmt(over);
+  setText("st-name", who ? who.name : "Ninguém com a palavra");
+  if (open){
+    const tot = (spoken(m, now).map[open.c] || { sec: 0 }).sec, ps = personState(tot, m);
+    setText("st-total", "Total de " + who.name.split(" ")[0] + " na reunião: " + fmt(tot) + " de " + fmt(m.limitSec) + (ps === "bad" ? " · limite ultrapassado" : ""));
+    const el = document.getElementById("st-total"); if (el && el.dataset.st !== ps){ el.dataset.st = ps; }
+  } else setText("st-total", "Limite de " + fmt(m.limitSec) + " por consultor na reunião");
+  setText("st-status", !open ? "Clique no nome do consultor para iniciar " + fmtSlot(slot) + " de fala"
+    : rem > 0 ? "restam " + fmt(Math.ceil(rem - 1e-9)) + " de " + fmt(slot) : "Tempo esgotado: " + fmt(over) + " além do momento");
+
+  if (S.display === "digital"){
+    setText("dg-time", big);
+    const em = emOf(big);
+    if (stageCache.em !== em){ stageCache.em = em; stage.style.setProperty("--em", String(em)); }
+    const fill = document.getElementById("dg-fill");
+    if (fill){
+      const w = rem > 0 || !open ? frac * 100 : Math.min(100, over / slot * 100);
+      fill.style.width = w.toFixed(2) + "%";
+      fill.classList.toggle("over", !!open && rem <= 0);
+    }
+  } else if (S.display === "analog"){
+    const isOver = !!open && rem <= 0;
+    const f = isOver ? Math.min(1, over / slot) : frac;
+    setAttr("an-sector", "d", sectorPath(f));
+    const sec = document.getElementById("an-sector"); if (sec) sec.classList.toggle("over", isOver);
+    setAttr("an-hand", "transform", "rotate(" + (f * 360).toFixed(2) + " 150 150)");
+    setAttr("an-sec", "transform", "rotate(" + ((d % 60) * 6).toFixed(2) + " 150 150)");
+    setAttr("an-sec", "visibility", open ? "visible" : "hidden");
+    setText("an-text", big);
+  } else {
+    /* Antes do fim do momento: a areia escorre normalmente.
+       Tempo esgotado: a ampulheta vira (gira 180°) e recomeça em vermelho, contando o excesso.
+       A cada novo momento inteiro de excesso, ela vira de novo. */
+    const isOver = !!open && rem <= 0;
+    const FLIP = 1.2;
+    let r = frac, angle = 0, flips = 0, flowing = !!open && rem > 0;
+    if (isOver){
+      flips = Math.floor(over / slot) + 1;
+      const t = over - (flips - 1) * slot;           // segundos desde a última virada
+      r = Math.max(0, 1 - t / slot);
+      if (t < FLIP && !REDUCED_MOTION){
+        const k = t / FLIP, ease = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        angle = -180 * (1 - ease);
+        flowing = false;
+      } else flowing = r > 0;
+    }
+    if (S.display === "hourglass" && flips > 1 && stageCache.flips !== flips){ if (stageCache.flips) timeUpFx(who && who.name, false); stageCache.flips = flips; }
+    setAttr("hg-body", "transform", angle ? "rotate(" + angle.toFixed(2) + " 100 150)" : "");
+    const topY = 150 - 98 * Math.pow(r, 0.7);
+    setAttr("hg-top", "y", topY.toFixed(2));
+    setAttr("hg-top", "height", Math.max(0, 150 - topY).toFixed(2));
+    const fill = 1 - r;
+    const by = 270 - 96 * Math.pow(fill, 1.25);
+    setAttr("hg-bot", "d", fill <= 0.002 ? "" : "M40,272 L40," + (by + 8).toFixed(1) + " Q100," + (by - 12).toFixed(1) + " 160," + (by + 8).toFixed(1) + " L160,272 Z");
+    setAttr("hg-stream", "y2", Math.min(268, by + 2).toFixed(1));
+    setAttr("hg-stream", "visibility", flowing ? "visible" : "hidden");
+    setText("hg-flips", isOver ? (flips === 1 ? "Ampulheta virada: contando o tempo além do momento" : "Ampulheta virada " + flips + " vezes: " + fmt(over) + " além do momento") : "");
+    setText("hg-time", big);
+  }
+}
+(function frame(){ try { drawStage(Date.now()); } catch(e){} requestAnimationFrame(frame); })();
+
+function setPresenting(on){
+  S.presenting = on;
+  document.body.classList.toggle("presenting", on);
+  if (on){ try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch(e){} }
+  else if (document.fullscreenElement){ try { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch(e){} }
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && S.presenting) setPresenting(false); });
+
+function setT(key, val){ const e = document.querySelector('[data-t="' + key + '"]'); if (e && e.textContent !== val) e.textContent = val; }
+function setBar(key, pct){ const e = document.querySelector('[data-bar="' + key + '"]'); if (e) e.style.width = Math.max(0, Math.min(100, pct)) + "%"; }
+
+function timelineHTML(m, now){
+  const start = m.startedAt, end = Math.max(m.endedAt || now, start + 60000), span = end - start;
+  const segs = m.segments.map(s => {
+    const c = consultantInfo(s.c, m.participants.find(p => p.id === s.c));
+    const d = segDur(s, m, now), se = s.e != null ? s.e : (m.endedAt || now);
+    const left = (s.s - start) / span * 100, w = (se - s.s) / span * 100;
+    return '<span class="seg' + (d > m.slotSec ? " over" : "") + '" style="--c:' + esc(c.color) + ";left:" + left.toFixed(3) + "%;width:" + w.toFixed(3) + '%" title="' + esc(c.name + " · " + fmt(d) + " · " + dtTime.format(new Date(s.s))) + '"></span>';
+  }).join("");
+  const legend = m.participants.map(p => { const c = consultantInfo(p.id, p); return '<span><i style="--c:' + esc(c.color) + '"></i>' + esc(c.name) + "</span>"; }).join("") + '<span><i class="hatch"></i>Passou do momento</span>';
+  return '<div class="timeline">' + segs + '</div><div class="tl-axis"><span>' + dtTime.format(new Date(start)) + "</span><span>" + dtTime.format(new Date(end)) + '</span></div><div class="legend">' + legend + "</div>";
+}
+
+/* alertas */
+const alerted = { seg: null, segWarn: false, segOver: false, meeting: null, people: {} };
+let lastTimeline = 0;
+let donutSig = "", fxTimer = null;
+/* Aviso visual (além do som): faixa "TEMPO ESGOTADO" + efeito próprio de cada mostrador + brilho nas bordas da tela */
+function timeUpFx(name, strong, label){
+  const stage = document.getElementById("stage"); if (!stage) return;
+  stage.querySelectorAll(".fx-banner").forEach(n => n.remove());
+  const kind = S.display;
+  stage.classList.remove("fx-up", "fx-digital", "fx-analog", "fx-hourglass"); document.body.classList.remove("time-up");
+  void stage.offsetWidth; // reinicia as animações
+  const b = document.createElement("div"); b.className = "fx-banner"; b.setAttribute("role", "alert");
+  b.innerHTML = '<span class="fx-ico" aria-hidden="true">⏰</span><span><b>' + esc(label || "Tempo esgotado") + '</b>' + (name ? " · " + esc(name) : "") + "</span>";
+  if (strong === false) b.classList.add("light");
+  stage.appendChild(b);
+  stage.classList.add("fx-up", "fx-" + kind); document.body.classList.add("time-up");
+  clearTimeout(fxTimer);
+  fxTimer = setTimeout(() => { stage.classList.remove("fx-up", "fx-digital", "fx-analog", "fx-hourglass"); document.body.classList.remove("time-up"); b.remove(); }, strong === false ? 2600 : 5200);
+}
+function drawDonut(m, sp){
+  const el = document.getElementById("donut"); if (!el) return;
+  const open = openSeg(m);
+  const items = m.participants.map(p => ({ p, info: consultantInfo(p.id, p), sec: Math.floor((sp.map[p.id] || { sec: 0 }).sec) }));
+  const total = items.reduce((a, x) => a + x.sec, 0);
+  const sig = m.id + "|" + (open ? open.c : "-") + "|" + items.map(x => x.p.id + ":" + x.sec + x.info.color).join();
+  if (sig === donutSig && el.firstChild) return; donutSig = sig;
+  const active = items.filter(x => x.sec > 0), gap = active.length > 1 ? 0.6 : 0;
+  let acc = 0, html = '<circle class="d-bg" cx="21" cy="21" r="15.915"></circle>';
+  const parts = [];
+  active.forEach(x => {
+    const pct = x.sec / total * 100, len = Math.max(0, pct - gap);
+    html += '<circle class="d-seg' + (open && open.c === x.p.id ? " me" : "") + '" cx="21" cy="21" r="15.915" stroke="' + esc(x.info.color) + '" stroke-dasharray="' + len.toFixed(2) + " " + (100 - len).toFixed(2) + '" stroke-dashoffset="' + (25 - acc).toFixed(2) + '"><title>' + esc(x.info.name) + ": " + Math.round(pct) + "% (" + fmt(x.sec) + ")</title></circle>";
+    acc += pct; parts.push(x.info.name + " " + Math.round(pct) + "%");
+  });
+  const spk = open ? items.find(x => x.p.id === open.c) : null;
+  if (spk && spk.sec > 0) html += '<text x="21" y="20">' + Math.round(spk.sec / total * 100) + '%</text><text class="sub" x="21" y="26.5">' + esc(spk.info.name.split(" ")[0].slice(0, 9).toUpperCase()) + "</text>";
+  else if (!total) html += '<text x="21" y="21">0%</text>';
+  el.innerHTML = html;
+  el.setAttribute("aria-label", total ? "Participação no tempo de fala: " + parts.join(", ") : "Ninguém falou ainda");
+  const lg = document.getElementById("donut-legend");
+  if (lg){
+    const top = active.slice().sort((a, b) => b.sec - a.sec), shown = top.slice(0, 3);
+    lg.innerHTML = shown.map(x => '<span><i style="background:' + esc(x.info.color) + '"></i><b>' + Math.round(x.sec / total * 100) + "%</b> " + esc(x.info.name.split(" ")[0]) + "</span>").join("") + (top.length > 3 ? "<span>+" + (top.length - 3) + "</span>" : "");
+  }
+}
+function tick(force){
+  if (S.pmode) return;
+  const m = liveMeeting();
+  if (!m) return;
+  const now = Date.now();
+  const sp = spoken(m, now);
+  const open = openSeg(m);
+  const warnPct = m.warnPct || 80;
+
+  // alertas (valem em qualquer aba)
+  if (alerted.meeting !== m.id || alerted.limit !== m.limitSec){ alerted.meeting = m.id; alerted.limit = m.limitSec; alerted.people = {}; }
+  m.participants.forEach(p => {
+    const sec = (sp.map[p.id] || { sec: 0 }).sec, a = alerted.people[p.id];
+    const w = sec >= m.limitSec * warnPct / 100, o = sec >= m.limitSec;
+    if (!a){ alerted.people[p.id] = { warn: w, over: o }; return; }
+    if (!a.warn && w){ a.warn = true; beep(1, 660); }
+    if (!a.over && o){ a.over = true; beep(3, 520); const op = openSeg(m); if (op && op.c === p.id) timeUpFx(consultantInfo(p.id, p).name, true, "Limite total atingido"); }
+  });
+  const segKey = open ? open.c + open.s : null;
+  if (alerted.seg !== segKey){ alerted.seg = segKey; const d = open ? segDur(open, m, now) : 0;
+    if (open && d < 3 && (sp.map[open.c] || { sec: 0 }).sec >= m.limitSec) timeUpFx(consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name, false, "Limite já ultrapassado"); alerted.segWarn = d >= m.slotSec * warnPct / 100; alerted.segOver = d >= m.slotSec; }
+  if (open){
+    const d = segDur(open, m, now);
+    if (!alerted.segWarn && d >= m.slotSec * warnPct / 100){ alerted.segWarn = true; beep(1, 880); }
+    if (!alerted.segOver && d >= m.slotSec){ alerted.segOver = true; beep(2, 990); timeUpFx(consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name); }
+  }
+
+  if (S.tab !== "reuniao" || $("#live-panel").hidden) return;
+
+  // aviso permanente enquanto fala quem já passou do limite total
+  { const st = document.getElementById("stage"); if (st){
+      const tot = open ? (sp.map[open.c] || { sec: 0 }).sec : 0, over = !!open && tot >= m.limitSec;
+      let lb = st.querySelector(".fx-limit-banner");
+      if (over){
+        const txt = "Acima do limite · " + consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name + " · +" + fmt(tot - m.limitSec);
+        if (!lb){ lb = document.createElement("div"); lb.className = "fx-limit-banner"; lb.setAttribute("role", "status"); st.appendChild(lb); }
+        if (lb.textContent !== txt) lb.textContent = txt;
+        st.classList.add("fx-limit");
+      } else { if (lb) lb.remove(); st.classList.remove("fx-limit"); }
+  } }
+  setT("wall", fmt((now - m.startedAt) / 1000));
+  setT("total", fmt(sp.total));
+  drawDonut(m, sp);
+  const ms = meetingState(m, sp);
+  const pillBox = document.querySelector('[data-t="budgetpill"]');
+  const pk = ms.st + ms.over + "-" + ms.warn;
+  if (pillBox && pillBox.dataset.st !== pk){ pillBox.dataset.st = pk; pillBox.innerHTML = pillHTML(ms); }
+  setT("remaining", ms.overNames.length ? "Acima do limite: " + m.participants.filter(p => personState((sp.map[p.id] || { sec: 0 }).sec, m) === "bad").map(p => consultantInfo(p.id, p).name.split(" ")[0] + " +" + fmt((sp.map[p.id].sec) - m.limitSec)).join(" · ") : "");
+
+  m.participants.forEach(p => {
+    const r = sp.map[p.id] || { sec: 0, turns: 0 };
+    setT("tot-" + p.id, fmt(r.sec));
+    setT("turns-" + p.id, r.turns + (r.turns === 1 ? " fala" : " falas"));
+    setBar("lim-" + p.id, r.sec / m.limitSec * 100);
+    setT("left-" + p.id, r.sec < m.limitSec ? "restam " + fmt(Math.ceil(m.limitSec - r.sec - 1e-9)) : "+" + fmt(r.sec - m.limitSec) + " acima");
+    const pst = personState(r.sec, m);
+    const card = document.querySelector('.pcard[data-cid="' + p.id + '"]');
+    if (card){
+      card.classList.toggle("speaking", !!open && open.c === p.id); card.setAttribute("aria-pressed", String(!!open && open.c === p.id));
+      card.classList.toggle("st-warn", pst === "warn"); card.classList.toggle("st-bad", pst === "bad");
+    }
+  });
+
+  drawHands(m);
+  if (force || now - lastTimeline > 1000){
+    lastTimeline = now;
+    const tl = document.querySelector("[data-timeline]");
+    if (tl) tl.innerHTML = timelineHTML(m, now);
+  }
+}
+setInterval(() => tick(false), 250);
+function updateClock(){
+  const v = dtClock.format(new Date());
+  document.querySelectorAll(".js-clock").forEach(e => { if (e.textContent !== v) e.textContent = v; });
+}
+updateClock();
+setInterval(updateClock, 250);
+if (location.hash && location.hash !== "#reuniao"){ try { history.replaceState(null, "", "#reuniao"); } catch(e){} }
+
+function toggleSpeaker(cid){
+  const cur = liveMeeting(); if (!cur || S.readOnly) return;
+  const m = clone(cur), now = Date.now();
+  const open = openSeg(m);
+  if (open){
+    open.e = now;
+    if (open.e - open.s < 1000) m.segments = m.segments.filter(s => s !== open); // clique acidental
+    if (open.c === cid){ putMeeting(m); return; }
+  }
+  m.segments.push({ c: cid, s: now, e: null });
+  lowerHand(cid);
+  putMeeting(m);
+}
+function stopSpeaker(){
+  const cur = liveMeeting(); if (!cur || S.readOnly) return;
+  const m = clone(cur), open = openSeg(m); if (!open) return;
+  open.e = Date.now(); if (open.e - open.s < 1000) m.segments = m.segments.filter(s => s !== open);
+  putMeeting(m);
+}
+function endMeeting(){
+  const cur = liveMeeting(); if (!cur) return;
+  const m = clone(cur), now = Date.now(), open = openSeg(m);
+  if (open) open.e = now;
+  m.status = "ended"; m.endedAt = now;
+  putMeeting(m);
+  S.reportKind = "reuniao"; S.reportMeetingId = m.id; goTab("relatorios");
+}
+
+/* ---------------- relatórios ---------------- */
+function startOfWeek(d){ const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function startOfMonth(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
+function aggregate(meetings){
+  const by = new Map(); let total = 0, turns = 0, over = 0;
+  meetings.forEach(m => {
+    const sp = spoken(m, m.endedAt || Date.now());
+    const ids = new Set(m.participants.map(p => p.id)); Object.keys(sp.map).forEach(id => ids.add(id));
+    ids.forEach(id => {
+      const p = m.participants.find(x => x.id === id);
+      if (!by.has(id)){ const ci = consultantInfo(id, p); by.set(id, { ...ci, meetings: 0, sec: 0, turns: 0, over: 0, longest: 0, overLimit: 0, limitSum: 0 }); }
+      const e = by.get(id), r = sp.map[id] || { sec: 0, turns: 0, over: 0, longest: 0 };
+      e.meetings++; e.sec += r.sec; e.turns += r.turns; e.over += r.over; e.longest = Math.max(e.longest, r.longest);
+      e.limitSum += m.limitSec; if (r.sec > m.limitSec) e.overLimit++;
+      turns += r.turns; over += r.over;
+    });
+    total += sp.total;
+  });
+  const rows = [...by.values()].sort((a, b) => b.sec - a.sec);
+  return { rows, total, turns, over };
+}
+
+function renderReports(){
+  $$("[data-rk]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rk === S.reportKind)));
+  const nav = $("#report-nav"), out = $("#report");
+  const ended = endedMeetings();
+  let navHTML = "";
+  if (S.reportKind === "reuniao"){
+    if (!ended.some(m => m.id === S.reportMeetingId)) S.reportMeetingId = ended[0] ? ended[0].id : null;
+    navHTML = ended.length ? '<div class="field"><label for="rep-meeting" class="small">Reunião</label><select id="rep-meeting">' +
+      ended.map(m => '<option value="' + esc(m.id) + '"' + (m.id === S.reportMeetingId ? " selected" : "") + ">" + esc(dtShort.format(new Date(m.startedAt)) + " · " + m.title) + "</option>").join("") + "</select></div>" : "";
+  } else {
+    const isWeek = S.reportKind === "semana";
+    let label;
+    if (isWeek){ const a = startOfWeek(S.weekAnchor), b = new Date(a); b.setDate(b.getDate() + 6); label = "Semana de " + dtShort.format(a) + " a " + dtShort.format(b) + " de " + b.getFullYear(); }
+    else { label = dtMonth.format(startOfMonth(S.monthAnchor)); label = label.charAt(0).toUpperCase() + label.slice(1); }
+    navHTML = '<div class="period-nav"><button class="btn sm" type="button" data-period="-1" aria-label="Período anterior">‹</button><span class="period-label">' + esc(label) + '</span><button class="btn sm" type="button" data-period="1" aria-label="Próximo período">›</button><button class="btn ghost sm" type="button" data-period="0">Atual</button></div>';
+  }
+  navHTML += '<div class="row" style="align-self:flex-end"><button class="btn sm" type="button" id="csv-copy">Copiar CSV</button>' + (downloads ? '<button class="btn sm" type="button" id="csv-dl">Baixar CSV</button><button class="btn sm" type="button" id="xlsx-dl">Baixar Excel (com horários de fala)</button>' : "") + "</div>";
+  preserve(nav, () => { nav.innerHTML = navHTML; });
+
+  preserve(out, () => {
+    if (S.reportKind === "reuniao") out.innerHTML = meetingReportHTML(ended.find(m => m.id === S.reportMeetingId));
+    else out.innerHTML = periodReportHTML(S.reportKind);
+  });
+}
+
+function consultantTable(agg, opts){
+  if (!agg.rows.length) return "";
+  const max = Math.max(...agg.rows.map(r => r.sec), 1);
+  const head = "<tr><th>Consultor</th>" + (opts.period ? '<th class="n">Reuniões</th>' : "") + '<th class="n">Tempo de fala</th>' + (opts.period ? '<th class="n">Reuniões acima do limite</th>' : '<th class="n">Uso do limite</th>') + '<th class="bar-cell">Participação</th><th class="n">% do total</th><th class="n">Falas</th><th class="n">Média por fala</th><th class="n">Maior fala</th><th class="n">Falas acima do momento</th>' + (opts.period ? '<th class="n">Média por reunião</th>' : "") + "</tr>";
+  const body = agg.rows.map(r => {
+    const pctOver = r.turns ? r.over / r.turns * 100 : 0;
+    return '<tr><td><div class="who"><span class="dot" style="--c:' + esc(r.color) + '"></span><span>' + esc(r.name) + (r.role ? "<small>" + esc(r.role) + "</small>" : "") + "</span></div></td>" +
+      (opts.period ? '<td class="n">' + r.meetings + "</td>" : "") +
+      '<td class="n"><b>' + fmt(r.sec) + "</b></td>" +
+      (opts.period
+        ? '<td class="n' + (r.overLimit ? " bad-text" : "") + '">' + r.overLimit + ' <span class="muted">de ' + r.meetings + "</span></td>"
+        : (() => { const u = r.limitSum ? r.sec / r.limitSum * 100 : 0, c = u >= 100 ? " bad-text" : u >= (opts.warnPct || 80) ? " warn-text" : ""; return '<td class="n' + c + '">' + Math.round(u) + "%" + (u >= 100 ? ' <span class="muted">(+' + fmt(r.sec - r.limitSum) + ")</span>" : "") + "</td>"; })()) +
+      '<td class="bar-cell"><span class="bar" style="--c:' + esc(r.color) + '"><span class="fill" style="width:' + (r.sec / max * 100).toFixed(1) + '%"></span></span></td>' +
+      '<td class="n">' + fmtPct(agg.total ? r.sec / agg.total * 100 : 0) + "</td>" +
+      '<td class="n">' + r.turns + "</td>" +
+      '<td class="n">' + (r.turns ? fmt(r.sec / r.turns) : "–") + "</td>" +
+      '<td class="n' + (r.longest > (opts.slotSec || Infinity) ? " bad-text" : "") + '">' + (r.turns ? fmt(r.longest) : "–") + "</td>" +
+      '<td class="n' + (r.over ? (pctOver >= 50 ? " bad-text" : " warn-text") : "") + '">' + r.over + (r.turns ? ' <span class="muted">(' + Math.round(pctOver) + "%)</span>" : "") + "</td>" +
+      (opts.period ? '<td class="n">' + fmt(r.meetings ? r.sec / r.meetings : 0) + "</td>" : "") + "</tr>";
+  }).join("");
+  return '<div class="panel"><div class="section-head" style="margin-bottom:8px"><h3>Tempo de fala por consultor</h3><span class="muted small">Ordenado do maior para o menor tempo</span></div><div class="table-wrap"><table>' + head + body + "</table></div></div>";
+}
+
+function meetingReportHTML(m){
+  if (!m){ S.lastReport = null; return '<div class="panel empty"><b>Nenhuma reunião encerrada ainda</b>Inicie uma reunião na aba Reunião. Ao encerrá-la, o relatório aparece aqui.</div>'; }
+  const agg = aggregate([m]);
+  const dur = (m.endedAt - m.startedAt) / 1000;
+  const ms = meetingState(m, spoken(m, m.endedAt));
+  S.lastReport = { name: "reuniao-" + new Date(m.startedAt).toISOString().slice(0,10) + "-" + m.title, agg, period: false, meetings: [m], header: [["Reunião", m.title], ["Data", dtFull.format(new Date(m.startedAt))], ["Momento de fala", fmtSlot(m.slotSec)], ["Limite por consultor", fmt(m.limitSec)], ["Tempo total de fala", fmt(agg.total)]] };
+  const titleBlock = S.editTitleId === m.id
+    ? '<form id="rep-title-form" class="title-form" data-write data-id="' + esc(m.id) + '"><input id="rep-title-' + esc(m.id) + '" type="text" maxlength="120" value="' + esc(m.title) + '" aria-label="Nome da reunião" required><button class="btn primary sm" type="submit">Salvar nome</button><button class="btn ghost sm" type="button" id="rep-title-cancel">Cancelar</button></form>'
+    : '<div class="title-row"><h2>' + esc(m.title) + '</h2><button class="btn ghost sm" type="button" id="rep-title-edit" data-id="' + esc(m.id) + '" data-write>Renomear</button></div>';
+  return '<div class="panel"><div class="section-head"><div><div class="eyebrow">' + esc(dtFull.format(new Date(m.startedAt))) + " – " + esc(dtTime.format(new Date(m.endedAt))) + "</div>" + titleBlock + "</div>" +
+      '<div class="row">' + pillHTML(ms) + '</div></div></div>' +
+    '<div class="tiles">' +
+      tile("Limite por consultor", fmt(m.limitSec), ms.over ? ms.over + " de " + m.participants.length + " passaram do limite" : "ninguém passou do limite", ms.st) +
+      tile("Tempo de fala", fmt(agg.total), "soma de todos os consultores") +
+      tile("Duração da reunião", fmt(dur), "fala ocupou " + Math.round(dur ? agg.total / dur * 100 : 0) + "% do tempo") +
+      tile("Falas", String(agg.turns), "momento de " + fmtSlot(m.slotSec)) +
+      tile("Falas acima do momento", String(agg.over), agg.turns ? Math.round(agg.over / agg.turns * 100) + "% das falas" : "", agg.over ? "warn" : null) +
+    "</div>" +
+    consultantTable(agg, { period: false, slotSec: m.slotSec, warnPct: m.warnPct }) +
+    turnLogHTML(m) +
+    '<div class="panel"><div class="section-head"><h3>Linha do tempo</h3><span class="muted small">Passe o cursor sobre uma faixa para ver quem falou e por quanto tempo</span></div>' + timelineHTML(m, m.endedAt) + "</div>" +
+    '<details class="danger-zone" data-keep="' + esc(m.id) + '"><summary>Mais opções da reunião</summary><div class="danger-body"><p class="muted small">Excluir apaga esta reunião e todas as falas registradas, inclusive do relatório semanal e mensal. Não dá para desfazer.</p><button class="btn danger" type="button" id="del-meeting" data-id="' + esc(m.id) + '" data-write>Excluir reunião</button></div></details>';
+}
+function turnRows(m){
+  const base = m.recStart || m.startedAt;
+  return m.segments.slice().sort((a, b) => a.s - b.s).map((sg, i) => {
+    const c = consultantInfo(sg.c, m.participants.find(p => p.id === sg.c));
+    const e = sg.e != null ? sg.e : (m.endedAt || Date.now());
+    return { n: i + 1, id: sg.c, name: c.name, role: c.role, color: c.color, start: sg.s, end: e,
+      offStart: (sg.s - base) / 1000, offEnd: (e - base) / 1000, dur: (e - sg.s) / 1000, over: (e - sg.s) / 1000 > m.slotSec };
+  });
+}
+function turnLogHTML(m){
+  const rows = turnRows(m);
+  const baseNote = m.recStart
+    ? "Tempos contados a partir do início da gravação, às " + dtClock.format(new Date(m.recStart)) + "."
+    : "O início da gravação não foi marcado: os tempos contam a partir do início da reunião no cronômetro (" + dtClock.format(new Date(m.startedAt)) + "). Informe o horário da gravação para alinhar.";
+  return '<div class="panel stack" id="turn-log"><div class="section-head"><div><h3>Registro de falas para a gravação</h3><p class="muted small" style="margin:2px 0 0">' + esc(baseNote) + "</p></div>" +
+      '<div class="row"><button class="btn sm" type="button" id="turns-copy">Copiar CSV</button><button class="btn sm" type="button" id="turns-json-copy">Copiar JSON</button>' + (downloads ? '<button class="btn sm" type="button" id="turns-json-dl">Baixar JSON</button>' : "") + "</div></div>" +
+    '<form id="rep-rec-form" class="form-grid" data-write data-id="' + esc(m.id) + '">' +
+      '<div class="field" style="grid-column:span 2"><label for="rep-meet-' + esc(m.id) + '">Link da reunião no Google Meet</label><input id="rep-meet-' + esc(m.id) + '" data-f="meet" type="url" inputmode="url" maxlength="300" placeholder="https://meet.google.com/abc-defg-hij" value="' + esc(m.meetUrl || "") + '"></div>' +
+      '<div class="field"><label for="rep-rec-' + esc(m.id) + '">Início da gravação</label><input id="rep-rec-' + esc(m.id) + '" data-f="rec" type="time" step="1" value="' + (m.recStart ? timeInputValue(m.recStart) : "") + '"></div>' +
+      '<div class="row" style="align-self:end"><button class="btn primary" type="submit">Salvar</button>' + (m.meetUrl ? '<a class="btn ghost" href="' + esc(m.meetUrl) + '" target="_blank" rel="noopener">Abrir no Meet</a>' : "") + "</div>" +
+    "</form>" +
+    (rows.length ? '<div class="table-wrap"><table><tr><th class="n">Nº</th><th>Consultor</th><th class="n">Na gravação</th><th class="n">Até</th><th class="n">Duração</th><th class="n">Horário</th></tr>' +
+      rows.map(r => '<tr><td class="n">' + r.n + '</td><td><div class="who"><span class="dot" style="--c:' + esc(r.color) + '"></span><span>' + esc(r.name) + "</span></div></td>" +
+        '<td class="n"><b>' + (r.offStart < 0 ? '<span class="muted">antes da gravação</span>' : fmtHMS(r.offStart)) + "</b></td>" +
+        '<td class="n">' + (r.offEnd < 0 ? "–" : fmtHMS(r.offEnd)) + "</td>" +
+        '<td class="n' + (r.over ? " bad-text" : "") + '">' + fmt(r.dur) + "</td>" +
+        '<td class="n muted">' + dtClock.format(new Date(r.start)) + "</td></tr>").join("") + "</table></div>"
+      : '<div class="empty">Nenhuma fala registrada nesta reunião.</div>') +
+  "</div>";
+}
+function turnsCSV(m){
+  const q = v => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [["Reunião", m.title], ["Link do Meet", m.meetUrl || ""], ["Início da gravação", m.recStart ? new Date(m.recStart).toLocaleString("pt-BR") : "não marcado (tempos a partir do início da reunião)"], []].map(r => r.map(q).join(";"));
+  lines.push(["Nº","Consultor","Função","Início na gravação","Fim na gravação","Duração","Horário de início","Horário de fim"].map(q).join(";"));
+  turnRows(m).forEach(r => lines.push([r.n, r.name, r.role, fmtHMS(r.offStart), fmtHMS(r.offEnd), fmt(r.dur), dtClock.format(new Date(r.start)), dtClock.format(new Date(r.end))].map(q).join(";")));
+  return "\ufeff" + lines.join("\r\n");
+}
+function turnsJSON(m){
+  return JSON.stringify({
+    reuniao: m.title, linkMeet: m.meetUrl || null,
+    inicioReuniao: new Date(m.startedAt).toISOString(),
+    inicioGravacao: m.recStart ? new Date(m.recStart).toISOString() : null,
+    referenciaDosTempos: m.recStart ? "inicio da gravacao" : "inicio da reuniao no cronometro",
+    falas: turnRows(m).map(r => ({ n: r.n, consultorId: r.id, consultor: r.name, funcao: r.role,
+      inicio: new Date(r.start).toISOString(), fim: new Date(r.end).toISOString(),
+      inicioNaGravacao: fmtHMS(r.offStart), fimNaGravacao: fmtHMS(r.offEnd),
+      inicioNaGravacaoSeg: Math.round(r.offStart), fimNaGravacaoSeg: Math.round(r.offEnd), duracaoSeg: Math.round(r.dur) }))
+  }, null, 2);
+}
+function tile(l, v, s, st){ return '<div class="tile"' + (st ? ' style="border-top:3px solid var(--' + st + ')"' : "") + '><span class="l">' + esc(l) + '</span><span class="v">' + esc(v) + '</span><span class="s">' + esc(s || "") + "</span></div>"; }
+
+function periodReportHTML(kind){
+  let from, to;
+  if (kind === "semana"){ from = startOfWeek(S.weekAnchor); to = new Date(from); to.setDate(to.getDate() + 7); }
+  else { from = startOfMonth(S.monthAnchor); to = new Date(from.getFullYear(), from.getMonth() + 1, 1); }
+  const ms = endedMeetings().filter(m => m.startedAt >= from.getTime() && m.startedAt < to.getTime());
+  const label = kind === "semana" ? "semana" : "mês";
+  if (!ms.length){ S.lastReport = null; return '<div class="panel empty"><b>Nenhuma reunião encerrada neste ' + label + "</b>Use as setas para ver outros períodos.</div>"; }
+  const agg = aggregate(ms);
+  const overMeetings = ms.filter(m => meetingState(m, spoken(m, m.endedAt)).over > 0).length;
+  const overPeople = agg.rows.filter(r => r.overLimit > 0).length;
+  const durSum = ms.reduce((a, m) => a + (m.endedAt - m.startedAt) / 1000, 0);
+  const tag = kind === "semana" ? "semana-" + from.toISOString().slice(0,10) : "mes-" + from.getFullYear() + "-" + pad(from.getMonth() + 1);
+  S.lastReport = { name: tag, agg, period: true, meetings: ms, header: [["Período", (kind === "semana" ? "Semana de " : "Mês de ") + from.toLocaleDateString("pt-BR")], ["Reuniões", String(ms.length)], ["Tempo total de fala", fmt(agg.total)], ["Reuniões com alguém acima do limite", String(overMeetings)]] };
+  const rowsM = ms.map(m => {
+    const sp = spoken(m, m.endedAt), st = meetingState(m, sp);
+    return '<div class="list-row"><div class="grow"><div style="font-weight:600">' + esc(m.title) + '</div><div class="meta">' + esc(dtDay.format(new Date(m.startedAt))) + " · " + dtTime.format(new Date(m.startedAt)) + " · " + m.participants.length + ' participantes</div></div><span class="num">' + fmt(sp.total) + ' <span class="muted small">de fala · limite ' + fmt(m.limitSec) + "/consultor</span></span>" + pillHTML(st) + '<button class="btn sm" type="button" data-open-report="' + esc(m.id) + '">Relatório</button></div>';
+  }).join("");
+  return '<div class="tiles">' +
+      tile("Reuniões", String(ms.length), "duração somada " + fmt(durSum)) +
+      tile("Tempo de fala", fmt(agg.total), "soma de todos os consultores") +
+      tile("Média de fala por reunião", fmt(agg.total / ms.length), "") +
+      tile("Reuniões com alguém acima do limite", String(overMeetings), "de " + ms.length + " · " + overPeople + (overPeople === 1 ? " consultor envolvido" : " consultores envolvidos"), overMeetings ? "bad" : "ok") +
+      tile("Falas acima do momento", String(agg.over), agg.turns ? "de " + agg.turns + " falas (" + Math.round(agg.over / agg.turns * 100) + "%)" : "", agg.over ? "warn" : null) +
+    "</div>" +
+    consultantTable(agg, { period: true }) +
+    '<div class="panel"><div class="section-head"><h3>Reuniões no período</h3></div><div class="list">' + rowsM + "</div></div>";
+}
+
+/* Períodos de fala por participante, no horário real (relógio local) */
+function periodRows(meetings){
+  const out = [];
+  meetings.slice().sort((a, b) => a.startedAt - b.startedAt).forEach(m => {
+    const base = m.recStart || m.startedAt, endAt = m.endedAt || Date.now();
+    m.participants.forEach(p => {
+      const c = consultantInfo(p.id, p), segs = m.segments.filter(sg => sg.c === p.id).sort((a, b) => a.s - b.s);
+      if (!segs.length) out.push({ m, name: c.name, role: c.role, n: 0 });
+      segs.forEach((sg, i) => { const e = sg.e != null ? sg.e : endAt;
+        out.push({ m, name: c.name, role: c.role, n: i + 1, start: sg.s, end: e, dur: (e - sg.s) / 1000, over: (e - sg.s) / 1000 > m.slotSec, offS: (sg.s - base) / 1000, offE: (e - base) / 1000, hasRec: !!m.recStart }); });
+    });
+  });
+  return out;
+}
+const PERIOD_HEAD = ["Reunião","Consultor","Função","Nº da fala","Data","Início (horário real)","Fim (horário real)","Duração","Acima do momento?","Início na gravação","Fim na gravação"];
+const dtDateBR = new Intl.DateTimeFormat("pt-BR");
+function periodsCSVLines(q, meetings){
+  const lines = [PERIOD_HEAD.map(q).join(";")];
+  periodRows(meetings).forEach(r => lines.push(r.n === 0 ? [r.m.title, r.name, r.role, "", "", "", "", "", "sem falas", "", ""].map(q).join(";") :
+    [r.m.title, r.name, r.role, r.n, dtDateBR.format(new Date(r.start)), dtClock.format(new Date(r.start)), dtClock.format(new Date(r.end)), fmt(r.dur), r.over ? "sim" : "não", r.hasRec ? fmtHMS(r.offS) : "", r.hasRec ? fmtHMS(r.offE) : ""].map(q).join(";")));
+  return lines;
+}
+
+/* XLSX mínimo, sem bibliotecas: zip sem compressão + planilhas em XML */
+const CRC_T = (() => { const t = []; for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b){ let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files){
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const u16 = n => [n & 255, n >> 8 & 255], u32 = n => [n & 255, n >> 8 & 255, n >> 16 & 255, n >>> 24 & 255];
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const head = new Uint8Array([0x50,0x4b,3,4, 20,0, 0,8, 0,0, 0,0, 0x21,0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), 0,0]);
+    parts.push(head, name, data);
+    central.push(new Uint8Array([0x50,0x4b,1,2, 20,0, 20,0, 0,8, 0,0, 0,0, 0x21,0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), 0,0, 0,0, 0,0, 0,0, 0,0,0,0, ...u32(off)]), name);
+    off += head.length + name.length + data.length;
+  });
+  const cl = central.reduce((a, b) => a + b.length, 0);
+  const end = new Uint8Array([0x50,0x4b,5,6, 0,0, 0,0, ...u16(files.length), ...u16(files.length), ...u32(cl), ...u32(off), 0,0]);
+  return new Blob([...parts, ...central, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+const xe = v => String(v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+function colName(i){ let s = ""; i++; while (i > 0){ const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+// célula: string | {n:número, st:estilo} | null. Estilos: 1 negrito, 2 hora, 3 data, 4 duração
+function sheetXML(rows, widths){
+  const body = rows.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => {
+    if (v == null || v === "") return "";
+    const ref = colName(ci) + (ri + 1);
+    if (typeof v === "object" && !v.__b) return '<c r="' + ref + '" s="' + v.st + '"><v>' + v.n + "</v></c>";
+    return '<c r="' + ref + '"' + (v.__b ? ' s="1"' : "") + ' t="inlineStr"><is><t xml:space="preserve">' + xe(v.__b ? v.t : v) + "</t></is></c>";
+  }).join("") + "</row>").join("");
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0">' + (rows.__freeze ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : "") + '</sheetView></sheetViews><cols>' +
+    widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join("") + "</cols><sheetData>" + body + "</sheetData></worksheet>";
+}
+function xlsxBlob(){
+  const r = S.lastReport; if (!r) return null;
+  const B = t => ({ __b: 1, t });
+  const num = v => (typeof v === "number" && isFinite(v) ? v : null);
+  // aba 1: resumo
+  const sum = r.header.map(h => [B(h[0]), h[1]]); sum.push([]);
+  const head = ["Consultor","Função"].concat(r.period ? ["Reuniões"] : []).concat(["Tempo de fala","Tempo de fala (min)", r.period ? "Reuniões acima do limite" : "Uso do limite (%)","% do total","Falas","Média por fala","Maior fala","Falas acima do momento"]);
+  sum.push(head.map(B));
+  r.agg.rows.forEach(x => sum.push([x.name, x.role].concat(r.period ? [{ n: x.meetings, st: 0 }] : []).concat([
+    { n: Math.floor(x.sec) / 86400, st: 4 }, { n: Math.round(x.sec / 60 * 100) / 100, st: 0 }, { n: r.period ? x.overLimit : Math.round(x.limitSum ? x.sec / x.limitSum * 100 : 0), st: 0 },
+    { n: Math.round((r.agg.total ? x.sec / r.agg.total * 100 : 0) * 10) / 10, st: 0 }, { n: x.turns, st: 0 }, x.turns ? { n: Math.floor(x.sec / x.turns) / 86400, st: 4 } : "", x.turns ? { n: Math.floor(x.longest) / 86400, st: 4 } : "", { n: x.over, st: 0 }])));
+  // aba 2: períodos de fala (horário real)
+  const tz = ms => (ms - new Date(ms).getTimezoneOffset() * 60000) / 86400000 + 25569;
+  const per = [PERIOD_HEAD.map(B)];
+  periodRows(r.meetings).forEach(x => per.push(x.n === 0 ? [x.m.title, x.name, x.role, "", "", "", "", "", "sem falas", "", ""] :
+    [x.m.title, x.name, x.role, { n: x.n, st: 0 }, { n: Math.floor(tz(x.start)), st: 3 }, { n: tz(Math.floor(x.start / 1000) * 1000) % 1, st: 2 }, { n: tz(Math.floor(x.end / 1000) * 1000) % 1, st: 2 },
+     { n: Math.floor(x.dur) / 86400, st: 4 }, x.over ? "sim" : "não", x.hasRec ? { n: Math.max(0, x.offS) / 86400, st: 4 } : "", x.hasRec ? { n: Math.max(0, x.offE) / 86400, st: 4 } : ""]));
+  per.__freeze = true;
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zipStore([
+    { name: "[Content_Types].xml", data: X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { name: "_rels/.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: "xl/workbook.xml", data: X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Resumo" sheetId="1" r:id="rId1"/><sheet name="Períodos de fala" sheetId="2" r:id="rId2"/></sheets></workbook>' },
+    { name: "xl/_rels/workbook.xml.rels", data: X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: "xl/styles.xml", data: X + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="hh:mm:ss"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="[h]:mm:ss"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' },
+    { name: "xl/worksheets/sheet1.xml", data: sheetXML(sum, [26, 20, 14, 14, 14, 14, 12, 10, 14, 12, 14, 14]) },
+    { name: "xl/worksheets/sheet2.xml", data: sheetXML(per, [28, 24, 18, 11, 12, 20, 20, 11, 18, 20, 18]) }
+  ]);
+}
+
+function csvText(){
+  const r = S.lastReport; if (!r) return null;
+  const q = v => { const s = String(v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const minutes = s => (Math.round(s / 60 * 100) / 100).toLocaleString("pt-BR");
+  const lines = r.header.map(h => h.map(q).join(";"));
+  lines.push("");
+  const head = ["Consultor","Função"].concat(r.period ? ["Reuniões"] : []).concat(["Tempo de fala (h:mm:ss)","Tempo de fala (min)", r.period ? "Reuniões acima do limite" : "Uso do limite (%)","% do total","Falas","Média por fala","Maior fala","Falas acima do momento"]);
+  lines.push(head.map(q).join(";"));
+  r.agg.rows.forEach(x => {
+    lines.push([x.name, x.role].concat(r.period ? [x.meetings] : []).concat([fmt(x.sec), minutes(x.sec), r.period ? x.overLimit : Math.round(x.limitSum ? x.sec / x.limitSum * 100 : 0), fmtPct(r.agg.total ? x.sec / r.agg.total * 100 : 0), x.turns, x.turns ? fmt(x.sec / x.turns) : "", x.turns ? fmt(x.longest) : "", x.over]).map(q).join(";"));
+  });
+  lines.push("", ["Períodos de fala por participante (horário real)"].map(q).join(";"));
+  periodsCSVLines(q, r.meetings || []).forEach(l => lines.push(l));
+  return "﻿" + lines.join("\r\n");
+}
+
+/* ---------------- consultores ---------------- */
+function renderConsultants(){
+  const rn = $("#reserved-note"); if (rn) rn.hidden = !S.consultants.some(c => !c.archived && isReserved(c.color));
+  const sw = $("#cf-colors");
+  if (!S.formColor) S.formColor = nextColor();
+  sw.innerHTML = COLORS.map(c => '<button type="button" class="swatch" style="--c:' + c + '" data-color="' + c + '" aria-pressed="' + (c === S.formColor) + '" aria-label="Cor ' + c + '"></button>').join("");
+  const editing = S.editConsultantId && S.consultants.find(c => c.id === S.editConsultantId);
+  $("#cons-form-title").textContent = editing ? "Editar " + editing.name : "Novo consultor";
+  $("#cons-form-eyebrow").textContent = editing ? "Edição" : "Cadastro";
+  $("#cf-submit").textContent = editing ? "Salvar alterações" : "Cadastrar consultor";
+  $("#cf-cancel").hidden = !editing;
+
+  const stats = {};
+  endedMeetings().forEach(m => { const sp = spoken(m, m.endedAt); m.participants.forEach(p => { const s = stats[p.id] || (stats[p.id] = { n: 0, sec: 0 }); s.n++; s.sec += (sp.map[p.id] || { sec: 0 }).sec; }); });
+  const inLive = new Set((liveMeeting() || { participants: [] }).participants.map(p => p.id));
+  const rowHTML = c => {
+    const s = stats[c.id] || { n: 0, sec: 0 }, hasHistory = s.n > 0 || inLive.has(c.id);
+    return '<div class="list-row"><span class="dot" style="--c:' + esc(c.color) + '"></span><div class="grow"><div style="font-weight:600">' + esc(c.name) + (c.example ? ' <span class="pill neutral" style="margin-left:4px">exemplo</span>' : "") + '</div><div class="meta">' + esc(c.role || "Sem função informada") + "</div></div>" +
+      '<span class="meta">' + s.n + (s.n === 1 ? " reunião" : " reuniões") + ' · <span class="num">' + fmt(s.sec) + "</span> de fala</span>" +
+      '<div class="row">' + (c.archived
+        ? '<button class="btn sm" type="button" data-restore="' + esc(c.id) + '" data-write>Reativar</button>'
+        : '<button class="btn sm" type="button" data-edit="' + esc(c.id) + '" data-write>Editar</button>' +
+          (hasHistory ? '<button class="btn sm" type="button" data-archive="' + esc(c.id) + '" data-write>Arquivar</button>'
+                      : '<button class="btn sm danger" type="button" data-del-cons="' + esc(c.id) + '" data-write>Excluir</button>')) + "</div></div>";
+  };
+  const act = activeConsultants(), arch = S.consultants.filter(c => c.archived).sort((a,b) => a.name.localeCompare(b.name, "pt-BR"));
+  $("#cons-count").textContent = act.length + (act.length === 1 ? " consultor" : " consultores");
+  $("#cons-list").innerHTML = act.length ? act.map(rowHTML).join("") : '<div class="empty"><b>Nenhum consultor ativo</b>Use o formulário acima para cadastrar.</div>';
+  $("#cons-archived-wrap").hidden = !arch.length;
+  $("#cons-archived").innerHTML = arch.map(rowHTML).join("") + (arch.length ? '<p class="muted small" style="margin:8px 0 0">Consultores arquivados continuam nos relatórios das reuniões de que participaram.</p>' : "");
+}
+function resetConsForm(){ S.editConsultantId = null; S.formColor = null; $("#cf-name").value = ""; $("#cf-role").value = ""; $("#cf-error").textContent = ""; }
+
+/* ---------------- configurações ---------------- */
+function renderSettings(){
+  const map = { "set-slot": S.settings.slotMin, "set-limit": S.settings.limitMin, "set-warn": S.settings.warnPct };
+  Object.keys(map).forEach(id => { const i = document.getElementById(id); if (document.activeElement !== i && !i.dataset.touched) i.value = map[id]; });
+  $("#set-sound").checked = S.sound;
+  $("#example-panel").hidden = !(S.consultants.some(c => c.example) || S.meetings.some(m => m.example));
+  $("#storage-note").textContent = S.mode === "db"
+    ? "Os consultores, as reuniões e os relatórios ficam salvos no banco de dados do escritório (Supabase) e são os mesmos para todos os organizadores com login. Uma reunião em andamento aparece ao vivo em qualquer dispositivo conectado."
+    : "Sem conexão com o banco de dados: nesta visualização os dados ficam apenas neste navegador.";
+}
+
+/* ---------------- navegação ---------------- */
+function goTab(t){ if (!TABS.includes(t)) return; S.tab = t; S.editTitleId = null; if (location.hash.slice(1) !== t) { try { history.replaceState(null, "", "#" + t); } catch(e){ location.hash = t; } } render(); window.scrollTo(0, 0); }
+window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (TABS.includes(t) && t !== S.tab){ S.tab = t; render(); } });
+
+/* ---------------- eventos ---------------- */
+function setMenu(open){
+  $("#menu").hidden = !open; $("#menu-btn").setAttribute("aria-expanded", String(open));
+  if (open){ const cur = $('#menu [aria-current="page"]') || $("#menu .tab"); if (cur) cur.focus(); }
+}
+document.addEventListener("pointerdown", e => { if (!$("#menu").hidden && !e.target.closest(".menu-wrap")) setMenu(false); });
+document.addEventListener("click", e => {
+  const t = e.target.closest("button, [data-sel]");
+  if (!t) return;
+  if (t.id === "menu-btn"){ setMenu($("#menu").hidden); return; }
+  if (t.dataset.tab){ setMenu(false); goTab(t.dataset.tab); return; }
+  if (t.dataset.goto){ goTab(t.dataset.goto); return; }
+  if (t.id === "dismiss-err"){ S.errorNote = null; render(); return; }
+  if (t.dataset && t.dataset.qlow){ lowerHand(t.dataset.qlow); render(); return; }
+  if (t.hasAttribute && t.hasAttribute("data-qcall")){ const m = liveMeeting(); const first = m && S.handOrder[0]; if (first) toggleSpeaker(first); return; }
+  if (t.classList.contains("pcard")){ toggleSpeaker(t.dataset.cid); if (e.detail > 0) t.blur(); return; }
+  if (t.dataset.act === "stop"){ stopSpeaker(); return; }
+  if (t.id === "start-btn"){ startMeeting(); return; }
+  if (t.id === "sel-all"){ activeConsultants().forEach(c => S.selected.add(c.id)); lsSet("cf-selected", [...S.selected]); render(); return; }
+  if (t.id === "sel-none"){ S.selected.clear(); lsSet("cf-selected", []); render(); return; }
+  if (t.id === "end-btn"){ armed(t, "Confirmar encerramento", endMeeting); return; }
+  if (t.id === "discard-btn"){ armed(t, "Confirmar descarte", () => { const m = liveMeeting(); if (m){ const dz = document.querySelector(".danger-zone"); if (dz) dz.open = false; removeMeeting(m.id); toast("Reunião descartada"); } }, 900); return; }
+  if (t.dataset.display){ S.display = t.dataset.display; lsSet("cf-display", S.display); render(); return; }
+  if (t.id === "present-btn"){ setPresenting(true); return; }
+  if (t.id === "exit-present"){ setPresenting(false); return; }
+  if (t.id === "sound-toggle"){ S.sound = !S.sound; lsSet("cf-sound", S.sound); if (S.sound){ unlockAudio(); beep(1, 880); } render(); return; }
+  if (t.id === "adjust-toggle"){
+    const f = $("#adjust-form"), m = liveMeeting(); if (!m) return;
+    f.hidden = !f.hidden; if (!f.hidden){ $("#adj-slot").value = m.slotSec / 60; $("#adj-limit").value = m.limitSec / 60; $("#adj-slot").focus(); } return;
+  }
+  if (t.id === "adjust-cancel"){ $("#adjust-form").hidden = true; return; }
+  if (t.id === "title-edit"){
+    const m = liveMeeting(); if (!m) return;
+    $("#title-input").value = m.title; $("#title-form").hidden = false; $("#live-title-row").hidden = true;
+    $("#title-input").focus(); $("#title-input").select(); return;
+  }
+  if (t.id === "title-cancel"){ $("#title-form").hidden = true; $("#live-title-row").hidden = false; return; }
+  if (t.id === "rep-title-edit"){
+    S.editTitleId = t.dataset.id; render();
+    const i = document.querySelector("#rep-title-form input"); if (i){ i.focus(); i.select(); } return;
+  }
+  if (t.id === "rep-title-cancel"){ S.editTitleId = null; render(); return; }
+  if (t.id === "rec-mark"){ const cur = liveMeeting(); if (!cur) return; const m = clone(cur); m.recStart = Date.now(); putMeeting(m); toast("Início da gravação marcado às " + dtClock.format(new Date(m.recStart))); return; }
+  if (t.id === "rec-toggle"){
+    const f = $("#rec-form"), m = liveMeeting(); if (!m) return;
+    f.hidden = !f.hidden; if (!f.hidden){ $("#rec-meet").value = m.meetUrl || ""; $("#rec-time").value = m.recStart ? timeInputValue(m.recStart) : ""; $("#rec-meet").focus(); } return;
+  }
+  if (t.id === "rec-now"){ $("#rec-time").value = timeInputValue(Date.now()); return; }
+  if (t.id === "rec-cancel"){ $("#rec-form").hidden = true; return; }
+  if (t.id === "turns-copy" || t.id === "turns-json-copy" || t.id === "turns-json-dl"){
+    const m = S.meetings.find(x => x.id === S.reportMeetingId); if (!m) return;
+    if (t.id === "turns-json-dl"){
+      if (!downloads) return;
+      const name = ("falas-" + new Date(m.startedAt).toISOString().slice(0,10) + "-" + m.title).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9-]+/g, "-").replace(/-+/g, "-").slice(0, 80) + ".json";
+      downloads.save({ filename: name, data: turnsJSON(m) }).then(() => {}, () => toast("Download cancelado"));
+      return;
+    }
+    const txt = t.id === "turns-copy" ? turnsCSV(m).replace(/^\ufeff/, "") : turnsJSON(m);
+    navigator.clipboard.writeText(txt).then(() => toast(t.id === "turns-copy" ? "Registro copiado em CSV" : "Registro copiado em JSON"), () => toast("O navegador bloqueou a cópia"));
+    return;
+  }
+  if (t.dataset.openReport){ S.reportKind = "reuniao"; S.reportMeetingId = t.dataset.openReport; goTab("relatorios"); return; }
+  if (t.dataset.rk){ S.reportKind = t.dataset.rk; S.editTitleId = null; render(); return; }
+  if (t.dataset.period != null){
+    const dir = Number(t.dataset.period);
+    if (S.reportKind === "semana"){ if (dir === 0) S.weekAnchor = new Date(); else { const d = new Date(S.weekAnchor); d.setDate(d.getDate() + 7 * dir); S.weekAnchor = d; } }
+    else { if (dir === 0) S.monthAnchor = new Date(); else { const d = startOfMonth(S.monthAnchor); d.setMonth(d.getMonth() + dir); S.monthAnchor = d; } }
+    render(); return;
+  }
+  if (t.id === "del-meeting"){ const id = t.dataset.id; armed(t, "Confirmar exclusão", () => { removeMeeting(id); toast("Reunião excluída"); }, 900); return; }
+  if (t.id === "csv-copy"){
+    const txt = csvText(); if (!txt){ toast("Não há dados neste relatório"); return; }
+    navigator.clipboard.writeText(txt.replace(/^﻿/, "")).then(() => toast("CSV copiado. Cole em uma planilha."), () => toast("O navegador bloqueou a cópia"));
+    return;
+  }
+  if (t.id === "xlsx-dl"){
+    const blob = xlsxBlob(); if (!blob || !downloads){ toast("Não há dados neste relatório"); return; }
+    const name = ("tempos-de-fala-" + S.lastReport.name).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9-]+/g, "-").replace(/-+/g, "-").slice(0, 80) + ".xlsx";
+    downloads.save({ filename: name, data: blob }).then(() => {}, () => toast("Download cancelado"));
+    return;
+  }
+  if (t.id === "csv-dl"){
+    const txt = csvText(); if (!txt || !downloads){ toast("Não há dados neste relatório"); return; }
+    const name = ("tempos-de-fala-" + S.lastReport.name).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9-]+/g, "-").replace(/-+/g, "-").slice(0, 80) + ".csv";
+    downloads.save({ filename: name, data: txt }).then(() => {}, () => toast("Download cancelado"));
+    return;
+  }
+  if (t.dataset.color){ S.formColor = t.dataset.color; render(); return; }
+  if (t.dataset.edit){ const c = S.consultants.find(x => x.id === t.dataset.edit); if (!c) return; S.editConsultantId = c.id; S.formColor = c.color; $("#cf-name").value = c.name; $("#cf-role").value = c.role || ""; render(); $("#cf-name").focus(); window.scrollTo(0, 0); return; }
+  if (t.id === "cf-cancel"){ resetConsForm(); render(); return; }
+  if (t.dataset.archive){ const c = S.consultants.find(x => x.id === t.dataset.archive); if (c){ const n = clone(c); n.archived = true; S.selected.delete(c.id); putConsultant(n); toast(c.name + " arquivado"); } return; }
+  if (t.dataset.restore){ const c = S.consultants.find(x => x.id === t.dataset.restore); if (c){ const n = clone(c); n.archived = false; putConsultant(n); } return; }
+  if (t.dataset.delCons){ const id = t.dataset.delCons; armed(t, "Confirmar", () => { removeConsultant(id); S.selected.delete(id); }); return; }
+  if (t.id === "clear-examples"){
+    armed(t, "Confirmar remoção", () => {
+      S.meetings.filter(m => m.example).map(m => m.id).forEach(removeMeeting);
+      S.consultants.filter(c => c.example).map(c => c.id).forEach(id => { S.selected.delete(id); removeConsultant(id); });
+      toast("Dados de exemplo removidos");
+    });
+    return;
+  }
+});
+
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.sel){ if (t.checked) S.selected.add(t.dataset.sel); else S.selected.delete(t.dataset.sel); lsSet("cf-selected", [...S.selected]); return; }
+  if (t.id === "rep-meeting"){ S.reportMeetingId = t.value; S.editTitleId = null; render(); return; }
+  if (t.id === "set-sound"){ S.sound = t.checked; lsSet("cf-sound", S.sound); if (S.sound){ unlockAudio(); beep(1, 880); } return; }
+});
+document.addEventListener("input", e => { if (["start-slot","start-limit","set-slot","set-limit","set-warn"].includes(e.target.id)) e.target.dataset.touched = "1"; });
+
+function drawInvite(){
+  const url = S.settings.roomCode ? filaUrl() : "";
+  $("#inv-url").value = url || "Conecte-se ao banco de dados para gerar o link";
+  $("#inv-code").textContent = S.settings.roomCode || "—";
+  const box = $("#inv-qr-box"); box.innerHTML = "";
+  if (url && window.qrcode){
+    const q = window.qrcode(0, "M"); q.addData(url); q.make();
+    const n = q.getModuleCount(); let d = "";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += "M" + x + " " + y + "h1v1h-1z";
+    box.innerHTML = '<svg viewBox="-3 -3 ' + (n + 6) + " " + (n + 6) + '" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" role="img" aria-label="QR code do link da fila de fala"><rect x="-3" y="-3" width="' + (n + 6) + '" height="' + (n + 6) + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+  }
+}
+function openInvite(){
+  const d = $("#inv-dialog"); if (!d.open) d.showModal();
+  drawInvite();
+}
+$("#invite-btn").addEventListener("click", openInvite);
+$("#invite-btn2").addEventListener("click", openInvite);
+$("#inv-close").addEventListener("click", () => $("#inv-dialog").close());
+$("#inv-copy").addEventListener("click", async () => {
+  const inp = $("#inv-url");
+  try { await navigator.clipboard.writeText(inp.value); toast("Link copiado"); }
+  catch(e){ inp.focus(); inp.select(); toast("Selecione e copie o link"); }
+});
+$("#inv-regen").addEventListener("click", e => {
+  if (S.mode !== "db") return;
+  armed(e.target, "Confirmar: o link atual deixa de funcionar", () => {
+    const old = S.settings.roomCode; S.settings.roomCode = newRoomCode(); pubSig = "";
+    room.setCode(S.settings.roomCode); putSettings(); room.retire(old).catch(() => {}); drawInvite(); toast("Novo código gerado. Envie o novo link.");
+  }, 900);
+});
+$("#inv-preview").addEventListener("click", () => { window.open(filaUrl(), "_blank", "noopener"); });
+$("#backup-dl").addEventListener("click", () => {
+  if (!downloads){ toast("Download indisponível nesta visualização"); return; }
+  const data = JSON.stringify({ app: "cronometro-de-fala", version: 1, exportedAt: new Date().toISOString(), consultants: S.consultants, meetings: S.meetings, settings: S.settings }, null, 1);
+  downloads.save({ filename: "cronometro-de-fala-backup-" + new Date().toISOString().slice(0,10) + ".json", data }).then(() => toast("Backup gerado"), () => toast("Download cancelado"));
+});
+let pendingImport = null, pendingT = null;
+function resetImport(){ pendingImport = null; const b = $("#backup-imp"); b.textContent = "Importar backup…"; b.classList.remove("armed"); }
+$("#backup-in").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+  let j; try { j = JSON.parse(await f.text()); } catch(err){ toast("Arquivo inválido"); return; }
+  if (!j || j.app !== "cronometro-de-fala" || !Array.isArray(j.consultants) || !Array.isArray(j.meetings)){ toast("Este arquivo não é um backup do Cronômetro de Fala"); return; }
+  pendingImport = j; const b = $("#backup-imp");
+  b.textContent = "Confirmar: importar " + j.consultants.length + " consultores e " + j.meetings.length + " reuniões"; b.classList.add("armed");
+  clearTimeout(pendingT); pendingT = setTimeout(resetImport, 15000);
+});
+$("#backup-imp").addEventListener("click", () => {
+  if (!pendingImport){ $("#backup-in").click(); return; }
+  const j = pendingImport; clearTimeout(pendingT); resetImport();
+  j.consultants.forEach(c => { if (c && c.id) putConsultant(c); });
+  j.meetings.forEach(m => { if (m && m.id) putMeeting(m); });
+  if (j.settings){ const code = S.settings.roomCode; Object.assign(S.settings, j.settings); if (code) S.settings.roomCode = code; else delete S.settings.roomCode; putSettings(); ensureRoomCode(); }
+  toast("Dados importados: " + j.consultants.length + " consultores e " + j.meetings.length + " reuniões");
+});
+$("#fix-reserved").addEventListener("click", () => {
+  const used = new Set(S.consultants.filter(c => !c.archived && !isReserved(c.color)).map(c => c.color));
+  let n = 0;
+  S.consultants.filter(c => isReserved(c.color)).forEach(c => {
+    const nc = COLORS.find(x => !used.has(x)) || COLORS[n % COLORS.length]; used.add(nc);
+    const x = clone(c); x.color = nc; putConsultant(x); n++;
+  });
+  toast(n + (n === 1 ? " cor trocada" : " cores trocadas"));
+});
+$("#quick-add").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("#qa-name").value.trim(); if (!name){ $("#qa-name").focus(); return; }
+  const c = makeConsultant(name, $("#qa-role").value);
+  S.selected.add(c.id); lsSet("cf-selected", [...S.selected]);
+  $("#qa-name").value = ""; $("#qa-role").value = "";
+  putConsultant(c); toast(c.name + " cadastrado e incluído");
+});
+$("#cons-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = $("#cf-name").value.trim(), role = $("#cf-role").value.trim();
+  if (!name){ $("#cf-error").textContent = "Informe o nome do consultor."; return; }
+  const dup = S.consultants.find(c => c.name.toLowerCase() === name.toLowerCase() && c.id !== S.editConsultantId);
+  if (dup){ $("#cf-error").textContent = "Já existe um consultor com esse nome" + (dup.archived ? " (arquivado)." : "."); return; }
+  if (S.editConsultantId){
+    const c = S.consultants.find(x => x.id === S.editConsultantId);
+    if (c){ const n = clone(c); n.name = name; n.role = role; n.color = S.formColor || c.color; putConsultant(n); toast("Alterações salvas"); }
+  } else { const c = makeConsultant(name, role, S.formColor); putConsultant(c); toast(c.name + " cadastrado"); }
+  resetConsForm(); render();
+});
+$("#settings-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const slot = parseFloat($("#set-slot").value), limit = parseFloat($("#set-limit").value), warn = parseFloat($("#set-warn").value);
+  if (!(slot > 0) || !(limit > 0) || !(warn >= 50 && warn <= 95)){ $("#set-error").textContent = "Confira os valores: tempos maiores que zero e aviso entre 50% e 95%."; return; }
+  $("#set-error").textContent = "";
+  S.settings = { slotMin: slot, limitMin: limit, warnPct: warn };
+  ["set-slot","set-limit","set-warn"].forEach(id => document.getElementById(id).dataset.touched = "");
+  putSettings(); toast("Padrões salvos");
+});
+$("#rec-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const cur = liveMeeting(); if (!cur) return;
+  const raw = $("#rec-meet").value, url = normUrl(raw);
+  if (raw.trim() && !url){ toast("O link do Meet não parece um endereço válido"); return; }
+  const tv = $("#rec-time").value, ms = tv ? timeToMs(tv, cur.startedAt) : null;
+  if (tv && ms == null){ toast("Informe o horário como hh:mm:ss"); return; }
+  const m = clone(cur); m.meetUrl = url; m.recStart = ms;
+  $("#rec-form").hidden = true; putMeeting(m); toast("Meet e gravação salvos");
+});
+$("#title-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const cur = liveMeeting(); if (!cur) return;
+  const name = $("#title-input").value.trim();
+  if (!name){ toast("Informe um nome para a reunião"); $("#title-input").focus(); return; }
+  $("#title-form").hidden = true; $("#live-title-row").hidden = false;
+  if (name === cur.title) return;
+  const m = clone(cur); m.title = name; putMeeting(m); toast("Nome da reunião atualizado");
+});
+document.addEventListener("submit", e => {
+  if (e.target.id === "rep-title-form"){
+    e.preventDefault();
+    const cur = S.meetings.find(x => x.id === e.target.dataset.id); if (!cur) return;
+    const inp = e.target.querySelector("input"), name = inp.value.trim();
+    if (!name){ toast("Informe um nome para a reunião"); inp.focus(); return; }
+    S.editTitleId = null;
+    if (name === cur.title){ render(); return; }
+    const m = clone(cur); m.title = name; putMeeting(m); toast("Nome da reunião atualizado");
+    return;
+  }
+  if (e.target.id !== "rep-rec-form") return;
+  e.preventDefault();
+  const cur = S.meetings.find(x => x.id === e.target.dataset.id); if (!cur) return;
+  const raw = $('[data-f="meet"]', e.target).value, url = normUrl(raw);
+  if (raw.trim() && !url){ toast("O link do Meet não parece um endereço válido"); return; }
+  const tv = $('[data-f="rec"]', e.target).value, ms = tv ? timeToMs(tv, cur.startedAt) : null;
+  if (tv && ms == null){ toast("Informe o horário como hh:mm:ss"); return; }
+  const m = clone(cur); m.meetUrl = url; m.recStart = ms;
+  putMeeting(m); toast("Registro atualizado");
+});
+$("#adjust-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const cur = liveMeeting(); if (!cur) return;
+  const slot = parseFloat($("#adj-slot").value), limit = parseFloat($("#adj-limit").value);
+  if (!(slot > 0) || !(limit > 0)) return;
+  const m = clone(cur); m.slotSec = Math.round(slot * 60); m.limitSec = Math.round(limit * 60);
+  $("#adjust-form").hidden = true; putMeeting(m); toast("Limites desta reunião atualizados");
+});
+let rmId = null;
+$("#rm-part").addEventListener("submit", e => {
+  e.preventDefault();
+  const cur = liveMeeting(); rmId = $("#rm-part-select").value; if (!cur || !rmId) return;
+  const p = cur.participants.find(x => x.id === rmId); if (!p) return;
+  const r = spoken(cur, Date.now()).map[rmId] || { sec: 0, turns: 0 };
+  const name = consultantInfo(p.id, p).name;
+  $("#rm-text").textContent = name + " será removido(a) desta reunião." +
+    (r.turns ? (r.turns === 1 ? " A 1 fala registrada (" : " As " + r.turns + " falas registradas (") + fmt(r.sec) + " no total) também será apagada e não entrará nos relatórios." : " Ainda não há falas registradas.");
+  $("#rm-dialog").showModal();
+});
+$("#rm-cancel").addEventListener("click", () => { rmId = null; $("#rm-dialog").close(); });
+$("#rm-dialog").addEventListener("close", () => { rmId = null; });
+$("#rm-confirm").addEventListener("click", () => {
+  const id = rmId; rmId = null; $("#rm-dialog").close();
+  const cur = liveMeeting(); if (!cur || !id) return;
+  const m = clone(cur);
+  m.participants = m.participants.filter(p => p.id !== id);
+  m.segments = m.segments.filter(sg => sg.c !== id);
+  putMeeting(m); toast("Participante removido");
+});
+$("#add-part").addEventListener("submit", e => {
+  e.preventDefault();
+  const cur = liveMeeting(), inp = $("#add-part-input"), name = inp.value.trim().replace(/\s+/g, " "); if (!cur) return;
+  if (!name){ inp.focus(); return; }
+  const key = x => x.trim().toLocaleLowerCase("pt-BR");
+  const inMeeting = cur.participants.find(p => key(consultantInfo(p.id, p).name) === key(name));
+  if (inMeeting){ toast(consultantInfo(inMeeting.id, inMeeting).name + " já participa desta reunião"); inp.select(); return; }
+  let c = S.consultants.find(x => key(x.name) === key(name));
+  const isNew = !c;
+  if (isNew) c = makeConsultant(name, "");
+  else if (c.archived){ c = clone(c); c.archived = false; }
+  if (isNew || c !== S.consultants.find(x => x.id === c.id)) putConsultant(c);
+  const m = clone(cur); m.participants.push({ id: c.id, name: c.name, role: c.role || "", color: c.color }); putMeeting(m);
+  inp.value = ""; toast(c.name + (isNew ? " cadastrado e incluído" : " incluído"));
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && e.target && e.target.closest){
+    if (e.target.closest("#title-form")){ $("#title-cancel").click(); return; }
+    if (e.target.closest("#rep-title-form")){ $("#rep-title-cancel").click(); return; }
+  }
+  if (e.key === "Escape" && !$("#menu").hidden){ setMenu(false); $("#menu-btn").focus(); return; }
+  if (e.key === "Escape" && S.presenting){ setPresenting(false); return; }
+  if (S.tab !== "reuniao" || !liveMeeting() || S.readOnly) return;
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (["input","select","textarea"].includes(tag) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[1-9]$/.test(e.key)){
+    const m = liveMeeting(), p = m.participants[Number(e.key) - 1];
+    if (p){ e.preventDefault(); toggleSpeaker(p.id); }
+  } else if (e.code === "Space" || e.key === " "){
+    if (tag === "button" && !e.target.classList.contains("pcard") && e.target.dataset.act !== "stop") return;
+    e.preventDefault(); if (tag === "button") e.target.blur(); stopSpeaker();
+  }
+});
+
+render();
+initStore();
+})();
+</script>
+</body>
+</html>

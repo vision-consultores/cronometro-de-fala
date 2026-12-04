@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f4bd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Fila de fala</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f3f7;--surface:#fff;--ink:#141a2e;--muted:#5b6278;--line:#dde0ea;--accent:#2f4bd8;--accent-soft:#e7ebfc;--bad:#c0272b;--bad-soft:#fbe0e0;--font-display:"Montserrat","Helvetica Neue",Arial,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1120;--surface:#171b2d;--ink:#e8eaf3;--muted:#9aa0b8;--line:#2a3049;--accent:#8197ff;--accent-soft:#222b55;--bad:#ff6f6f;--bad-soft:#3d1a1e;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Montserrat","Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button{touch-action:manipulation}
+@keyframes hand-wave{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(16deg)}20%{transform:rotate(-10deg)}30%{transform:rotate(16deg)}40%{transform:rotate(-6deg)}50%{transform:rotate(10deg)}}
+/* ---- fila de fala: tela do participante (celular) ---- */
+.pv{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:14px;min-height:100dvh}
+.pv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pv-eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pv-title{margin:2px 0 0;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.pv-live{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--bad);background:var(--bad-soft);padding:4px 10px;border-radius:999px;letter-spacing:.05em}
+.pv-live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--bad)}
+.pv-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.pv-speaker{display:flex;flex-direction:column;gap:2px;border-left:6px solid var(--c,var(--accent))}
+.pv-speaker small{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pv-speaker b{font-size:24px;overflow-wrap:anywhere}
+.pv-speaker.me{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pv-speaker.me small{color:rgba(255,255,255,.85)}
+.pv-hand{appearance:none;border:0;cursor:pointer;width:100%;min-height:88px;border-radius:20px;background:var(--accent);color:#fff;font:inherit;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:12px;box-shadow:0 6px 18px rgba(47,75,216,.35);-webkit-tap-highlight-color:transparent}
+.pv-hand .em{font-size:34px;line-height:1}
+.pv-hand:active{transform:scale(.98)}
+.pv-hand.on{background:var(--surface);color:var(--ink);border:3px solid var(--accent);box-shadow:none}
+.pv-hand.on .em{animation:hand-wave 1.4s ease-in-out infinite;display:inline-block;transform-origin:70% 85%}
+.pv-hand:disabled{opacity:.5}
+.pv-pos{text-align:center;font-weight:700;font-size:17px;color:var(--accent)}
+.pv-q{display:flex;flex-direction:column;gap:8px}
+.pv-q h2{margin:0 0 2px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pv-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--c);font-weight:700;font-size:17px}
+.pv-row .n{width:26px;text-align:center;color:var(--accent);font-weight:800}
+.pv-row.me{background:var(--accent-soft);border-color:var(--accent)}
+.pv-row .you{margin-left:auto;font-size:12px;color:var(--accent)}
+.pv-empty{color:var(--muted);font-size:15px;text-align:center;padding:6px 0}
+.pv-pick{display:flex;flex-direction:column;gap:8px}
+.pv-pick button{appearance:none;cursor:pointer;text-align:left;font:inherit;font-weight:700;font-size:18px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-left:8px solid var(--c);border-radius:14px;padding:14px 16px;min-height:56px}
+.pv-pick button:active{background:var(--accent-soft)}
+.pv-foot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;color:var(--muted);text-align:center}
+.pv-foot button{appearance:none;background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:8px;text-decoration:underline}
+.pv-note{font-size:13px;color:var(--muted);text-align:center;line-height:1.5}
+.pv-preview{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:8px 12px;font-size:13px;font-weight:600}
+.pv-preview button{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;border-radius:8px;padding:6px 12px;cursor:pointer}
+.pv-code{display:flex;flex-direction:column;gap:10px}
+.pv-code input{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:22px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;text-align:center}
+.pv-code button,.pv-btn{appearance:none;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:800;padding:14px;cursor:pointer}
+.pv-err{color:var(--bad);font-weight:700;text-align:center;font-size:15px}
+.pv-off{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</head>
+<body>
+<section id="p-view" aria-live="polite"><div class="pv"><div class="pv-empty">Carregando…</div></div></section>
+<noscript><p style="padding:20px">Ative o JavaScript para usar a fila de fala.</p></noscript>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script>
+(function(){
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const CFG = window.CF_CONFIG || {};
+const sb = window.supabase && CFG.url ? window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+
+function uuid(){
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+  return h.slice(0,8) + "-" + h.slice(8,12) + "-" + h.slice(12,16) + "-" + h.slice(16,20) + "-" + h.slice(20);
+}
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+let CLIENT = lsGet("cf-fila-client"); if (!CLIENT){ CLIENT = uuid(); lsSet("cf-fila-client", CLIENT); }
+
+const params = new URLSearchParams(location.search);
+let CODE = (params.get("sala") || lsGet("cf-fila-sala") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+const P = { pub: null, mine: null, got: false, note: "", err: "", busy: false, online: true, missing: false };
+let chan = null, pollT = null;
+
+function render(){
+  const box = $("#p-view"); let h = '<div class="pv">';
+  if (!sb){ box.innerHTML = h + '<div class="pv-card pv-note">Não foi possível carregar a fila. Verifique a internet e recarregue.</div></div>'; return; }
+  if (!CODE || P.missing){
+    h += '<div class="pv-top"><div><div class="pv-eyebrow">Fila de fala</div><h1 class="pv-title">Entrar na sala</h1></div></div>';
+    h += '<form class="pv-card pv-code" id="code-form"><label for="code-in" class="pv-note" style="text-align:left">Digite o código da sala informado pelo organizador.</label><input id="code-in" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(P.missing ? CODE : "") + '"><button type="submit">Entrar</button>' + (P.missing ? '<div class="pv-err">Código não encontrado. Confira e tente de novo.</div>' : "") + "</form></div>";
+    if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; }
+    return;
+  }
+  const pub = P.pub, live = pub && pub.mid, parts = (pub && pub.participants) || [];
+  const byId = id => parts.find(x => x.id === id);
+  const mine = P.mine && live && P.mine.mid === pub.mid && byId(P.mine.pid) ? P.mine : null;
+  const raised = !!(mine && mine.raised);
+  const order = (pub && pub.queue) || [], pos = raised ? order.indexOf(mine.pid) + 1 : 0;
+  h += '<div class="pv-top"><div><div class="pv-eyebrow">Fila de fala · sala ' + esc(CODE) + '</div><h1 class="pv-title">' + esc(live ? pub.title : "Aguardando a reunião") + "</h1></div>" + (live ? '<span class="pv-live">AO VIVO</span>' : "") + "</div>";
+  if (!P.online) h += '<div class="pv-card pv-note">Sem conexão. Tentando de novo…</div>';
+  if (P.err) h += '<div class="pv-card pv-err">' + esc(P.err) + "</div>";
+  if (!P.got) h += '<div class="pv-empty">Conectando…</div>';
+  else if (!live) h += '<div class="pv-card pv-empty">Nenhuma reunião em andamento. Esta tela atualiza sozinha quando a reunião começar.</div>';
+  else if (!mine){
+    h += '<div class="pv-card"><b style="font-size:18px">Quem é você?</b><p class="pv-note" style="text-align:left;margin:4px 0 12px">Escolha seu nome para levantar a mão nesta reunião.</p><div class="pv-pick">' +
+      parts.map(x => '<button type="button" data-pick="' + esc(x.id) + '" style="--c:' + esc(x.color) + '"' + (P.busy ? " disabled" : "") + ">" + esc(x.name) + "</button>").join("") + "</div></div>";
+  } else {
+    const sp = pub.speaker && byId(pub.speaker), itsMe = !!(sp && sp.id === mine.pid);
+    if (sp) h += '<div class="pv-card pv-speaker' + (itsMe ? " me" : "") + '" style="--c:' + esc(sp.color) + '"><small>' + (itsMe ? "Sua vez" : "Falando agora") + "</small><b>" + esc(itsMe ? "Você está com a palavra" : sp.name) + "</b></div>";
+    else h += '<div class="pv-card pv-empty">Ninguém está falando agora.</div>';
+    h += '<button type="button" class="pv-hand' + (raised ? " on" : "") + '" id="p-hand"' + (P.busy ? " disabled" : "") + '><span class="em">✋</span><span>' + (raised ? "Baixar a mão" : "Levantar a mão") + "</span></button>";
+    if (raised) h += '<div class="pv-pos">' + (pos ? "Você é " + pos + "º na fila" : "Mão levantada") + "</div>";
+    h += '<div class="pv-q"><h2>Fila (' + order.length + ")</h2>" + (order.length ? order.map((pid, i) => { const x = byId(pid); return x ? '<div class="pv-row' + (pid === mine.pid ? " me" : "") + '" style="--c:' + esc(x.color) + '"><span class="n">' + (i + 1) + "º</span><span>" + esc(x.name) + "</span>" + (pid === mine.pid ? '<span class="you">você</span>' : "") + "</div>" : ""; }).join("") : '<div class="pv-empty">Ninguém com a mão levantada.</div>') + "</div>";
+    h += '<div class="pv-foot"><span>Você está como <b>' + esc(byId(mine.pid).name) + '</b></span><button type="button" id="p-change">Não sou eu</button></div>';
+  }
+  h += "</div>";
+  if (box.dataset.h !== h){ box.dataset.h = h; box.innerHTML = h; }
+}
+
+async function refresh(){
+  if (!CODE) return;
+  try {
+    const [st, mh] = await Promise.all([sb.rpc("room_state", { p_code: CODE }), sb.rpc("my_hand", { p_code: CODE, p_client: CLIENT })]);
+    if (st.error) throw st.error;
+    P.online = true;
+    if (!st.data){ P.missing = true; P.got = true; render(); return; }
+    P.missing = false; P.pub = st.data; P.got = true; lsSet("cf-fila-sala", CODE);
+    if (!mh.error) P.mine = mh.data || null;
+  } catch(e){ P.online = false; }
+  render();
+}
+function connect(){
+  if (chan){ sb.removeChannel(chan); chan = null; }
+  chan = sb.channel("sala-" + CODE, { config: { broadcast: { self: false } } })
+    .on("broadcast", { event: "state" }, msg => {
+      const st = msg && msg.payload; if (!st || st.code !== CODE) return;
+      P.pub = Object.assign({}, P.pub || {}, { mid: st.mid, title: st.title, participants: st.participants, speaker: st.speaker ? st.speaker.pid : null, queue: st.order || [] });
+      P.got = true; render();
+      if (P.mine && P.mine.raised && st.order && !st.order.includes(P.mine.pid)) refresh(); // o organizador baixou a mão
+    })
+    .subscribe(s => { if (s === "SUBSCRIBED") chan.send({ type: "broadcast", event: "hello", payload: {} }).catch(() => {}); });
+  clearInterval(pollT); pollT = setInterval(() => { if (!document.hidden) refresh(); }, 4000);
+  refresh();
+}
+async function setHand(pid, raised){
+  if (P.busy) return; P.busy = true; P.err = "";
+  const prev = P.mine; P.mine = { pid, mid: P.pub && P.pub.mid, raised }; render();
+  try {
+    const r = await sb.rpc("set_hand", { p_code: CODE, p_client: CLIENT, p_pid: pid, p_raised: raised });
+    if (r.error) throw r.error;
+    P.mine = r.data;
+    if (chan) chan.send({ type: "broadcast", event: "hand", payload: {} }).catch(() => {});
+  } catch(e){
+    P.mine = prev;
+    const m = String(e && e.message || "");
+    P.err = /sem_reuniao/.test(m) ? "A reunião foi encerrada." : /participante_invalido/.test(m) ? "Seu nome não está mais nesta reunião." : /sala_inexistente/.test(m) ? "Este código de sala não vale mais. Peça o link novo ao organizador." : "Não foi possível enviar. Tente de novo.";
+  }
+  P.busy = false; await refresh();
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest && e.target.closest("[data-pick], #p-hand, #p-change"); if (!t || t.disabled) return;
+  if (t.dataset.pick){ setHand(t.dataset.pick, false); return; }
+  if (t.id === "p-change"){ setHand(null, false); return; }
+  if (t.id === "p-hand" && P.mine) setHand(P.mine.pid, !P.mine.raised);
+});
+document.addEventListener("submit", e => {
+  if (e.target.id !== "code-form") return; e.preventDefault();
+  const v = $("#code-in").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""); if (!v) return;
+  CODE = v; P.missing = false; P.got = false; history.replaceState(null, "", "?sala=" + encodeURIComponent(CODE)); render(); connect();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+window.addEventListener("online", refresh);
+
+render();
+if (sb && CODE) connect();
+})();
+</script>
+</body>
+</html>
