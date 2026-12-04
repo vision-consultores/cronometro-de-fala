@@ -120,9 +120,10 @@
       chan = client.channel("sala-" + code, { config: { broadcast: { self: false } } })
         .on("broadcast", { event: "hand" }, () => { fetchHands(); })
         .on("broadcast", { event: "hello" }, () => { if (lastState) send(lastState); })
+        .on("broadcast", { event: "sync" }, () => { if (lastState) send(lastState); })
         .subscribe();
     }
-    function send(st){ if (chan) chan.send({ type: "broadcast", event: "state", payload: st }).catch(() => {}); }
+    function send(st){ if (chan) chan.send({ type: "broadcast", event: "state", payload: Object.assign({}, st, { now: Date.now() }) }).catch(() => {}); }
     async function fetchHands(){
       if (!code || !handsCb) return;
       const { data, error } = await client.from("hands").select("client_id,pid,mid,raised,raised_at").eq("room", code);

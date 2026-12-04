@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f2f3f7;--surface:#fff;--ink:#141a2e;--muted:#5b6278;--line:#dde0ea;--accent:#2f4bd8;--accent-soft:#e7ebfc;--bad:#c0272b;--bad-soft:#fbe0e0;--font-display:"Montserrat","Helvetica Neue",Arial,sans-serif;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1120;--surface:#171b2d;--ink:#e8eaf3;--muted:#9aa0b8;--line:#2a3049;--accent:#8197ff;--accent-soft:#222b55;--bad:#ff6f6f;--bad-soft:#3d1a1e;color-scheme:dark}}
+:root{--bg:#f2f3f7;--surface:#fff;--ink:#141a2e;--muted:#5b6278;--line:#dde0ea;--accent:#2f4bd8;--accent-soft:#e7ebfc;--bad:#c0272b;--bad-soft:#fbe0e0;--warn:#9a5600;--font-display:"Montserrat","Helvetica Neue",Arial,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1120;--surface:#171b2d;--ink:#e8eaf3;--muted:#9aa0b8;--line:#2a3049;--accent:#8197ff;--accent-soft:#222b55;--bad:#ff6f6f;--bad-soft:#3d1a1e;--warn:#f0a640;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Montserrat","Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 button{touch-action:manipulation}
@@ -54,6 +54,21 @@ button{touch-action:manipulation}
 .pv-code{display:flex;flex-direction:column;gap:10px}
 .pv-code input{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:22px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;text-align:center}
 .pv-code button,.pv-btn{appearance:none;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:800;padding:14px;cursor:pointer}
+.pv-me{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border-top:7px solid var(--c);padding-top:14px}
+.pv-me .lbl{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pv-me .tot{font-size:54px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.pv-me .of{font-size:16px;font-weight:600;color:var(--muted)}
+.pv-me .bar{width:100%;height:12px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px}
+.pv-me .bar i{display:block;height:100%;background:var(--c);border-radius:999px}
+.pv-me .foot{width:100%;display:flex;justify-content:space-between;font-size:15px;color:var(--muted);font-weight:600}
+.pv-me .foot b{color:var(--ink)}
+.pv-me .left.over{background:var(--bad);color:#fff;padding:2px 10px;border-radius:999px;font-weight:800}
+.pv-me.warn .tot{color:var(--warn)}
+.pv-me.bad .tot{color:var(--bad)}
+.pv-me.bad .bar i{background:var(--bad)}
+.pv-turn{width:100%;margin-top:6px;padding:10px 12px;border-radius:12px;background:var(--accent-soft);font-weight:700;font-size:16px}
+.pv-turn b{font-size:26px;font-variant-numeric:tabular-nums;display:block}
+.pv-turn.over{background:var(--bad);color:#fff}
 .pv-err{color:var(--bad);font-weight:700;text-align:center;font-size:15px}
 .pv-off{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
@@ -84,9 +99,27 @@ let CLIENT = lsGet("cf-fila-client"); if (!CLIENT){ CLIENT = uuid(); lsSet("cf-f
 
 const params = new URLSearchParams(location.search);
 let CODE = (params.get("sala") || lsGet("cf-fila-sala") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-const P = { pub: null, mine: null, got: false, note: "", err: "", busy: false, online: true, missing: false };
+const P = { off: 0, pub: null, mine: null, got: false, note: "", err: "", busy: false, online: true, missing: false };
 let chan = null, pollT = null;
 
+function fmt(sec){ sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); }
+function myCardHTML(x, speaking){
+  const now = Date.now() - P.off;
+  const cur = speaking && x.since ? Math.max(0, (now - x.since) / 1000) : 0;
+  const tot = (x.sec || 0) + cur, lim = x.lim || 0, warnAt = lim * (x.warn || 80) / 100;
+  const st = lim && tot >= lim ? "bad" : lim && tot >= warnAt ? "warn" : "";
+  const pct = lim ? Math.min(100, tot / lim * 100) : 0;
+  const left = !lim ? "" : tot < lim ? "restam " + fmt(Math.ceil(lim - tot - 1e-9)) : "+" + fmt(tot - lim) + " acima";
+  let h = '<div class="pv-card pv-me ' + st + '" style="--c:' + esc(x.color) + '"><span class="lbl">Seu tempo de fala</span><span class="tot">' + fmt(tot) + "</span>" +
+    (lim ? '<span class="of">de ' + fmt(lim) + " na reunião</span>" : "") +
+    (lim ? '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' : "") +
+    '<div class="foot"><span class="left' + (st === "bad" ? " over" : "") + '">' + left + "</span><span><b>" + (x.turns || 0) + "</b> " + ((x.turns || 0) === 1 ? "fala" : "falas") + "</span></div>";
+  if (speaking && x.slot){
+    const rem = x.slot - cur;
+    h += '<div class="pv-turn' + (rem < 0 ? " over" : "") + '">' + (rem >= 0 ? "Restam neste momento de fala" : "Tempo do momento de fala esgotado") + "<b>" + (rem >= 0 ? fmt(Math.ceil(rem - 1e-9)) : "+" + fmt(-rem)) + "</b></div>";
+  }
+  return h + "</div>";
+}
 function render(){
   const box = $("#p-view"); let h = '<div class="pv">';
   if (!sb){ box.innerHTML = h + '<div class="pv-card pv-note">Não foi possível carregar a fila. Verifique a internet e recarregue.</div></div>'; return; }
@@ -113,6 +146,7 @@ function render(){
     const sp = pub.speaker && byId(pub.speaker), itsMe = !!(sp && sp.id === mine.pid);
     if (sp) h += '<div class="pv-card pv-speaker' + (itsMe ? " me" : "") + '" style="--c:' + esc(sp.color) + '"><small>' + (itsMe ? "Sua vez" : "Falando agora") + "</small><b>" + esc(itsMe ? "Você está com a palavra" : sp.name) + "</b></div>";
     else h += '<div class="pv-card pv-empty">Ninguém está falando agora.</div>';
+    h += myCardHTML(byId(mine.pid), itsMe);
     h += '<button type="button" class="pv-hand' + (raised ? " on" : "") + '" id="p-hand"' + (P.busy ? " disabled" : "") + '><span class="em">✋</span><span>' + (raised ? "Baixar a mão" : "Levantar a mão") + "</span></button>";
     if (raised) h += '<div class="pv-pos">' + (pos ? "Você é " + pos + "º na fila" : "Mão levantada") + "</div>";
     h += '<div class="pv-q"><h2>Fila (' + order.length + ")</h2>" + (order.length ? order.map((pid, i) => { const x = byId(pid); return x ? '<div class="pv-row' + (pid === mine.pid ? " me" : "") + '" style="--c:' + esc(x.color) + '"><span class="n">' + (i + 1) + "º</span><span>" + esc(x.name) + "</span>" + (pid === mine.pid ? '<span class="you">você</span>' : "") + "</div>" : ""; }).join("") : '<div class="pv-empty">Ninguém com a mão levantada.</div>') + "</div>";
@@ -139,11 +173,14 @@ function connect(){
   chan = sb.channel("sala-" + CODE, { config: { broadcast: { self: false } } })
     .on("broadcast", { event: "state" }, msg => {
       const st = msg && msg.payload; if (!st || st.code !== CODE) return;
+      if (st.now) P.off = Date.now() - st.now;
       P.pub = Object.assign({}, P.pub || {}, { mid: st.mid, title: st.title, participants: st.participants, speaker: st.speaker ? st.speaker.pid : null, queue: st.order || [] });
       P.got = true; render();
       if (P.mine && P.mine.raised && st.order && !st.order.includes(P.mine.pid)) refresh(); // o organizador baixou a mão
     })
     .subscribe(s => { if (s === "SUBSCRIBED") chan.send({ type: "broadcast", event: "hello", payload: {} }).catch(() => {}); });
+  // relógio local: atualiza o tempo de quem está falando a cada segundo
+  if (!window.__tick) window.__tick = setInterval(() => { if (P.pub && P.pub.speaker && !document.hidden) render(); }, 1000);
   clearInterval(pollT); pollT = setInterval(() => { if (!document.hidden) refresh(); }, 4000);
   refresh();
 }
@@ -174,7 +211,7 @@ document.addEventListener("submit", e => {
   const v = $("#code-in").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""); if (!v) return;
   CODE = v; P.missing = false; P.got = false; history.replaceState(null, "", "?sala=" + encodeURIComponent(CODE)); render(); connect();
 });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden){ refresh(); if (chan) chan.send({ type: "broadcast", event: "sync", payload: {} }).catch(() => {}); } });
 window.addEventListener("online", refresh);
 
 render();

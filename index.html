@@ -1010,7 +1010,15 @@ let sbClient = null, room = null;
 async function initStore(){
   sbClient = window.CF_SB ? window.CF_SB.makeClient() : null;
   downloads = window.CF_SB ? window.CF_SB.downloads : null;
-  if (!sbClient){ S.mode = "local"; S.loaded = true; localLoad(); document.body.classList.remove("booting"); render(); return; }
+  if (!sbClient){
+    const miss = [];
+    if (!window.CF_CONFIG) miss.push("config.js");
+    if (!window.supabase) miss.push("vendor/supabase.js");
+    if (!window.CF_SB) miss.push("sb.js");
+    S.mode = "local"; S.loaded = true; localLoad(); document.body.classList.remove("booting");
+    if (miss.length) S.errorNote = "Arquivo do site não encontrado: " + miss.join(", ") + ". Confira se ele foi enviado ao GitHub na pasta certa (ao lado do index.html).";
+    render(); return;
+  }
   let session = null;
   try { session = (await sbClient.auth.getSession()).data.session; } catch(e){ session = null; }
   document.body.classList.remove("booting");
@@ -1090,7 +1098,14 @@ let pubSig = "";
 function syncPub(){
   if (S.mode !== "db" || S.pmode || !S.isAdmin || !S.loaded) return;
   const m = liveMeeting(), o = m && openSeg(m);
-  const st = m ? { mid: m.id, title: m.title, participants: m.participants.map(p => { const c = consultantInfo(p.id, p); return { id: p.id, name: c.name, color: c.color }; }), speaker: o ? { pid: o.c } : null, order: S.handOrder.slice() }
+  const st = m ? { mid: m.id, title: m.title, participants: m.participants.map(p => {
+      // tempo já encerrado de cada um + dados do limite; a fala em andamento é contada no celular a partir de "since"
+      const c = consultantInfo(p.id, p), segs = m.segments.filter(g => g.c === p.id);
+      const sec = Math.round(segs.filter(g => g.e != null).reduce((a, g) => a + (g.e - g.s) / 1000, 0));
+      const e = { id: p.id, name: c.name, color: c.color, sec, turns: segs.length, lim: m.limitSec, slot: m.slotSec, warn: m.warnPct };
+      if (o && o.c === p.id) e.since = o.s;
+      return e;
+    }), speaker: o ? { pid: o.c } : null, order: S.handOrder.slice() }
                : { mid: null, title: "", participants: [], speaker: null, order: [] };
   if (!room || !S.settings.roomCode) return;
   const sig = S.settings.roomCode + JSON.stringify(st); if (sig === pubSig) return; pubSig = sig;
