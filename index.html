@@ -538,6 +538,13 @@ body.need-login header,body.need-login main{display:none !important}
 .inv-code{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:14px}
 .inv-code b{font-size:20px;letter-spacing:.12em;font-family:var(--font-display)}
 #inv-qr-box svg{width:170px;height:170px;border-radius:10px;border:1px solid var(--line);flex:none;background:#fff}
+/* condutor */
+.settings-limits .form-grid{align-items:start;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.lead-tag{position:static;align-self:center;margin:-6px 0 2px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--c) 40%,transparent);padding:2px 8px;border-radius:999px}
+.lead-tag.inline{position:static;display:inline-block;margin-left:6px;vertical-align:middle;--c:var(--accent)}
+.pcard.speaking .lead-tag{color:var(--c)}
+.presenting .names .pcard .lead-tag{margin:1px 0 0;font-size:clamp(9px,1.3vh,11px);padding:0 6px;line-height:1.5}
+.presenting .pcard.speaking .lead-tag{background:#fff}
 /* Seleção de participantes */
 .chooser{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .choice{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--surface)}
@@ -681,6 +688,18 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600
             <label for="start-limit">Limite de fala por consultor</label>
             <div class="input-suffix"><input id="start-limit" type="number" min="1" max="600" step="1"><span class="muted small">min</span></div>
           </div>
+          <div class="field" style="grid-column:span 2">
+            <label for="start-lead">Condutor da reunião</label>
+            <select id="start-lead"><option value="">Sem condutor</option></select>
+          </div>
+          <div class="field lead-f">
+            <label for="start-lead-slot">Momento do condutor</label>
+            <div class="input-suffix"><input id="start-lead-slot" type="number" min="0.5" max="60" step="0.5"><span class="muted small">min</span></div>
+          </div>
+          <div class="field lead-f">
+            <label for="start-lead-limit">Limite do condutor</label>
+            <div class="input-suffix"><input id="start-lead-limit" type="number" min="1" max="600" step="1"><span class="muted small">min</span></div>
+          </div>
           <div class="field" style="grid-column:1/-1">
             <label for="start-meet">Link da reunião no Google Meet (opcional)</label>
             <input id="start-meet" type="url" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" maxlength="300">
@@ -729,6 +748,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600
             <span>Duração <b class="num" data-t="wall">0:00</b></span>
             <span>Momento de fala <b id="live-slot"></b></span>
             <span>Limite por consultor <b id="live-limit"></b></span>
+            <span id="live-lead"></span>
             <span id="live-rec"></span>
           </div>
         </div>
@@ -757,6 +777,10 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600
       <form id="adjust-form" class="panel row" hidden data-write>
         <div class="field"><label for="adj-slot">Momento de fala (min)</label><input id="adj-slot" type="number" min="0.5" max="60" step="0.5"></div>
         <div class="field"><label for="adj-limit">Limite por consultor (min)</label><input id="adj-limit" type="number" min="1" max="600" step="1"></div>
+        <div class="field"><label for="adj-lead">Condutor</label><select id="adj-lead"></select></div>
+        <div class="field"><label for="adj-lead-slot">Momento do condutor (min)</label><input id="adj-lead-slot" type="number" min="0.5" max="60" step="0.5"></div>
+        <div class="field"><label for="adj-lead-limit">Limite do condutor (min)</label><input id="adj-lead-limit" type="number" min="1" max="600" step="1"></div>
+        <div class="field"><label for="adj-resume">Retomada (s)</label><input id="adj-resume" type="number" min="0" max="600" step="5"></div>
         <div class="row" style="align-self:flex-end">
           <button class="btn primary" type="submit">Aplicar nesta reunião</button>
           <button class="btn ghost" type="button" id="adjust-cancel">Cancelar</button>
@@ -835,7 +859,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600
 
   <!-- ===================== CONFIGURAÇÕES ===================== -->
   <section id="view-configuracoes" class="stack" role="tabpanel" aria-labelledby="tab-configuracoes" hidden>
-    <form id="settings-form" class="panel stack" data-write>
+    <form id="settings-form" class="panel stack settings-limits" data-write>
       <div>
         <div class="eyebrow">Padrões do escritório</div>
         <h2>Limites de tempo</h2>
@@ -844,6 +868,9 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600
       <div class="form-grid">
         <div class="field"><label for="set-slot">Momento de fala</label><div class="input-suffix"><input id="set-slot" type="number" min="0.5" max="60" step="0.5" required><span class="muted small">min</span></div><span class="hint">Duração de cada intervenção de um consultor.</span></div>
         <div class="field"><label for="set-limit">Limite de fala por consultor</label><div class="input-suffix"><input id="set-limit" type="number" min="1" max="600" step="1" required><span class="muted small">min</span></div><span class="hint">Tempo máximo que cada consultor pode falar em uma reunião, somando todas as suas falas.</span></div>
+        <div class="field"><label for="set-lead-slot">Momento de fala do condutor</label><div class="input-suffix"><input id="set-lead-slot" type="number" min="0.5" max="60" step="0.5" required><span class="muted small">min</span></div><span class="hint">Usado quando a reunião tem um condutor, que costuma comentar mais.</span></div>
+        <div class="field"><label for="set-lead-limit">Limite de fala do condutor</label><div class="input-suffix"><input id="set-lead-limit" type="number" min="1" max="600" step="1" required><span class="muted small">min</span></div><span class="hint">Tempo total do condutor na reunião.</span></div>
+        <div class="field"><label for="set-resume">Retomada após interrupção curta</label><div class="input-suffix"><input id="set-resume" type="number" min="0" max="600" step="5" required><span class="muted small">s</span></div><span class="hint">Se a pessoa volta a falar dentro deste tempo, continua o mesmo momento de fala, sem abrir uma nova janela. Use 0 para desligar.</span></div>
         <div class="field"><label for="set-warn">Aviso antecipado</label><div class="input-suffix"><input id="set-warn" type="number" min="50" max="95" step="5" required><span class="muted small">%</span></div><span class="hint">O cronômetro fica laranja ao atingir esta parte do tempo.</span></div>
       </div>
       <div class="row" style="justify-content:space-between">
@@ -1112,12 +1139,14 @@ let pubSig = "";
 function syncPub(){
   if (S.mode !== "db" || S.pmode || !S.isAdmin || !S.loaded) return;
   const m = liveMeeting(), o = m && openSeg(m);
+  const moAll = m ? moments(m, Date.now()) : null, oMo = o && moAll ? moAll.of.get(o) : null;
   const st = m ? { mid: m.id, title: m.title, participants: m.participants.map(p => {
       // tempo já encerrado de cada um + dados do limite; a fala em andamento é contada no celular a partir de "since"
       const c = consultantInfo(p.id, p), segs = m.segments.filter(g => g.c === p.id);
       const sec = Math.round(segs.filter(g => g.e != null).reduce((a, g) => a + (g.e - g.s) / 1000, 0));
-      const e = { id: p.id, name: c.name, color: c.color, sec, turns: segs.length, lim: m.limitSec, slot: m.slotSec, warn: m.warnPct };
-      if (o && o.c === p.id) e.since = o.s;
+      const e = { id: p.id, name: c.name, color: c.color, sec, turns: moAll.list.filter(x => x.c === p.id).length, lim: limFor(m, p.id), slot: slotFor(m, p.id), warn: m.warnPct };
+      if (isLead(m, p.id)) e.lead = true;
+      if (o && o.c === p.id){ e.since = o.s; if (oMo && oMo.segs.length > 1) e.mb = Math.round(oMo.segs.filter(g => g !== o).reduce((a, g) => a + (g.e - g.s) / 1000, 0)); }
       return e;
     }), speaker: o ? { pid: o.c } : null, order: S.handOrder.slice() }
                : { mid: null, title: "", participants: [], speaker: null, order: [] };
@@ -1225,15 +1254,28 @@ function consultantInfo(id, fallback){
 }
 function segDur(seg, m, now){ const end = seg.e != null ? seg.e : (m.endedAt || now); return Math.max(0, (end - seg.s) / 1000); }
 function openSeg(m){ return m.segments.find(s => s.e == null) || null; }
+/* Condutor da reunião: pode ter momento de fala e limite total próprios */
+function isLead(m, pid){ return !!m && !!m.leadId && m.leadId === pid; }
+function limFor(m, pid){ return isLead(m, pid) && m.leadLimitSec ? m.leadLimitSec : m.limitSec; }
+function slotFor(m, pid){ return isLead(m, pid) && m.leadSlotSec ? m.leadSlotSec : m.slotSec; }
+function resumeTol(m){ return m && m.resumeSec != null ? m.resumeSec : 60; }
+/* Momentos de fala: se a mesma pessoa retoma a palavra pouco depois (interrupção curta),
+   a fala continua no mesmo momento, sem abrir uma nova janela de tempo. */
+function moments(m, now){
+  const list = [], of = new Map(), last = {};
+  m.segments.slice().sort((a, b) => a.s - b.s).forEach(sg => {
+    const d = segDur(sg, m, now), prev = last[sg.c];
+    if (prev && prev.end != null && (sg.s - prev.end) / 1000 <= resumeTol(m)){ prev.dur += d; prev.segs.push(sg); prev.end = sg.e; of.set(sg, prev); }
+    else { const mo = { c: sg.c, segs: [sg], dur: d, start: sg.s, end: sg.e, n: list.filter(x => x.c === sg.c).length + 1 }; list.push(mo); last[sg.c] = mo; of.set(sg, mo); }
+  });
+  list.forEach(mo => mo.over = mo.dur > slotFor(m, mo.c));
+  return { list, of };
+}
 function spoken(m, now){
   const map = {}; let total = 0;
   m.participants.forEach(p => map[p.id] = { sec: 0, turns: 0, over: 0, longest: 0 });
-  m.segments.forEach(s => {
-    const d = segDur(s, m, now);
-    const r = map[s.c] || (map[s.c] = { sec: 0, turns: 0, over: 0, longest: 0 });
-    r.sec += d; r.turns++; if (d > m.slotSec) r.over++; if (d > r.longest) r.longest = d;
-    total += d;
-  });
+  m.segments.forEach(s => { const d = segDur(s, m, now); const r = map[s.c] || (map[s.c] = { sec: 0, turns: 0, over: 0, longest: 0 }); r.sec += d; total += d; });
+  moments(m, now).list.forEach(mo => { const r = map[mo.c]; r.turns++; if (mo.over) r.over++; if (mo.dur > r.longest) r.longest = mo.dur; });
   return { map, total };
 }
 function nextColor(){
@@ -1343,6 +1385,14 @@ function renderStart(){
   const slot = $("#start-slot"), limit = $("#start-limit");
   if (document.activeElement !== slot && !slot.dataset.touched) slot.value = S.settings.slotMin;
   if (document.activeElement !== limit && !limit.dataset.touched) limit.value = S.settings.limitMin;
+  ["start-lead-slot", "start-lead-limit"].forEach((id, i) => { const el = document.getElementById(id); if (document.activeElement !== el && !el.dataset.touched) el.value = i ? (S.settings.leadLimitMin || S.settings.limitMin * 2) : (S.settings.leadSlotMin || S.settings.slotMin); });
+  { const sel = $("#start-lead"), chosen = activeConsultants().filter(c => S.selected.has(c.id));
+    let want = sel.dataset.touched ? sel.value : (S.settings.lastLeadId || "");
+    if (!chosen.some(c => c.id === want)) want = "";
+    const h = '<option value="">Sem condutor</option>' + chosen.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + "</option>").join("");
+    if (sel.dataset.h !== h){ sel.dataset.h = h; sel.innerHTML = h; }
+    if (document.activeElement !== sel) sel.value = want;
+    document.querySelectorAll(".lead-f").forEach(f => f.hidden = !sel.value); }
   if (!$("#start-title").value && document.activeElement !== $("#start-title")) $("#start-title").placeholder = "Reunião de " + dtShort.format(new Date());
   const list = activeConsultants();
   // remove seleções de quem não existe mais
@@ -1362,10 +1412,10 @@ function renderStart(){
   }).join("") : '<div class="empty">As reuniões encerradas aparecem aqui.</div>';
 }
 
-function personState(sec, m){ const p = sec / m.limitSec * 100; return p >= 100 ? "bad" : p >= (m.warnPct || 80) ? "warn" : "ok"; }
+function personState(sec, m, pid){ const p = sec / limFor(m, pid) * 100; return p >= 100 ? "bad" : p >= (m.warnPct || 80) ? "warn" : "ok"; }
 function meetingState(m, sp){
   let over = 0, warn = 0; const overNames = [];
-  m.participants.forEach(p => { const sec = (sp.map[p.id] || { sec: 0 }).sec, st = personState(sec, m); if (st === "bad"){ over++; overNames.push(consultantInfo(p.id, p).name); } else if (st === "warn") warn++; });
+  m.participants.forEach(p => { const sec = (sp.map[p.id] || { sec: 0 }).sec, st = personState(sec, m, p.id); if (st === "bad"){ over++; overNames.push(consultantInfo(p.id, p).name); } else if (st === "warn") warn++; });
   return { st: over ? "bad" : warn ? "warn" : "ok", over, warn, overNames };
 }
 function pillHTML(ms){
@@ -1379,6 +1429,9 @@ function startMeeting(){
   const parts = activeConsultants().filter(c => S.selected.has(c.id));
   if (!parts.length){ err.textContent = "Marque pelo menos um participante."; return; }
   const slot = parseFloat($("#start-slot").value), limit = parseFloat($("#start-limit").value);
+  const leadId = parts.some(c => c.id === $("#start-lead").value) ? $("#start-lead").value : null;
+  const lSlot = parseFloat($("#start-lead-slot").value), lLimit = parseFloat($("#start-lead-limit").value);
+  if (leadId && (!(lSlot > 0) || !(lLimit > 0))){ err.textContent = "Informe o momento e o limite do condutor."; return; }
   if (!(slot > 0)){ err.textContent = "Informe um momento de fala maior que zero."; return; }
   if (!(limit > 0)){ err.textContent = "Informe um limite por consultor maior que zero."; return; }
   if (liveMeeting()){ err.textContent = "Já existe uma reunião em andamento."; return; }
@@ -1386,21 +1439,26 @@ function startMeeting(){
   const title = $("#start-title").value.trim() || ("Reunião de " + dtShort.format(new Date(now)));
   const m = { id: uid(), title, startedAt: now, endedAt: null, status: "live",
     slotSec: Math.round(slot * 60), limitSec: Math.round(limit * 60), warnPct: S.settings.warnPct || 80,
+    leadId, leadSlotSec: leadId ? Math.round(lSlot * 60) : null, leadLimitSec: leadId ? Math.round(lLimit * 60) : null,
+    resumeSec: S.settings.resumeSec != null ? S.settings.resumeSec : 60,
     participants: parts.map(c => ({ id: c.id, name: c.name, role: c.role || "", color: c.color })), segments: [],
     meetUrl: normUrl($("#start-meet").value), recStart: null };
   if ($("#start-meet").value.trim() && !m.meetUrl){ err.textContent = "O link do Meet não parece um endereço válido."; return; }
   $("#start-title").value = ""; $("#start-meet").value = ""; $("#start-slot").dataset.touched = ""; $("#start-limit").dataset.touched = "";
+  $("#start-lead-slot").dataset.touched = ""; $("#start-lead-limit").dataset.touched = "";
   putMeeting(m);
+  if ((S.settings.lastLeadId || null) !== leadId){ S.settings.lastLeadId = leadId; putSettings(); }
 }
 
 function cardHTML(m, p, i){
   const c = consultantInfo(p.id, p);
-  return '<button type="button" class="pcard" data-cid="' + esc(p.id) + '" style="--c:' + esc(c.color) + '" data-write>' +
+  return '<button type="button" class="pcard' + (isLead(m, p.id) ? " is-lead" : "") + '" data-cid="' + esc(p.id) + '" style="--c:' + esc(c.color) + '" data-write>' +
     '<span class="hand" hidden><span class="wave" aria-hidden="true">✋</span><b></b></span>' +
     '<span class="speaking-chip">FALANDO</span>' +
     (i < 9 ? '<span class="key">' + (i + 1) + "</span>" : "") +
+    (isLead(m, p.id) ? '<span class="lead-tag">Condutor</span>' : "") +
     '<span class="pname">' + esc(c.name) + "</span>" + (c.role ? '<span class="prole">' + esc(c.role) + "</span>" : "") +
-    '<span class="pstats"><span class="ptot" data-t="tot-' + esc(p.id) + '">0:00</span><span class="plim">de ' + fmt(m.limitSec) + "</span></span>" +
+    '<span class="pstats"><span class="ptot" data-t="tot-' + esc(p.id) + '">0:00</span><span class="plim">de ' + fmt(limFor(m, p.id)) + "</span></span>" +
     '<span class="bar"><span class="fill" data-bar="lim-' + esc(p.id) + '"></span></span>' +
     '<span class="pfoot"><span class="pleft" data-t="left-' + esc(p.id) + '"></span><span class="pturns" data-t="turns-' + esc(p.id) + '">0 falas</span></span>' +
     "</button>";
@@ -1415,13 +1473,15 @@ function renderLive(m){
   $("#live-start").textContent = dtTime.format(new Date(m.startedAt));
   $("#live-slot").textContent = fmtSlot(m.slotSec);
   $("#live-limit").textContent = fmtSlot(m.limitSec);
+  { const lp = m.leadId && m.participants.find(p => p.id === m.leadId);
+    $("#live-lead").innerHTML = lp ? 'Condutor <b>' + esc(consultantInfo(lp.id, lp).name) + "</b> · " + fmtSlot(slotFor(m, lp.id)) + " por momento, " + fmtSlot(limFor(m, lp.id)) + " no total" : ""; }
   $("#live-rec").innerHTML = (m.meetUrl ? '<a href="' + esc(m.meetUrl) + '" target="_blank" rel="noopener">Abrir no Meet</a> · ' : "") +
     (m.recStart ? 'Gravação desde <b>' + esc(dtClock.format(new Date(m.recStart))) + "</b>" : '<span style="color:var(--warn);font-weight:600">Início da gravação não marcado</span>');
   $("#rec-mark").hidden = !!m.recStart;
   $("#sound-toggle").textContent = S.sound ? "Som ligado" : "Som desligado";
   $("#sound-toggle").setAttribute("aria-pressed", String(S.sound));
   const open = openSeg(m);
-  const key = S.display + "|" + m.id + "|" + m.slotSec + "|" + m.limitSec + "|" + m.participants.map(p => p.id).join(",") + "|" + (open ? open.c + open.s : "-") + "|" + S.consultants.map(c => c.id + c.name + c.color + c.role).join();
+  const key = S.display + "|" + m.id + "|" + m.slotSec + "|" + m.limitSec + "|" + m.leadId + "|" + m.leadSlotSec + "|" + m.leadLimitSec + "|" + m.participants.map(p => p.id).join(",") + "|" + (open ? open.c + open.s : "-") + "|" + S.consultants.map(c => c.id + c.name + c.color + c.role).join();
   // seleção de inclusão
   const inIds = new Set(m.participants.map(p => p.id));
   const others = activeConsultants().filter(c => !inIds.has(c.id));
@@ -1653,8 +1713,8 @@ function hgRender(svg){
 }
 function hgScene(now, m, open, d, r, stage){
   const svg = stage.querySelector("svg.hg-svg"); if (!svg) return;
-  if (!open){ if (HG.mode !== "none"){ HG = { key: null, mode: "none" }; } hgRender(svg); return; }
-  const key = open.c + ":" + open.s, lim = m.limitSec;
+  if (!open){ const keep = HG; HG = { key: null, mode: "none" }; hgRender(svg); HG = keep; return; }
+  const mo = moments(m, now).of.get(open), key = open.c + ":" + (mo ? mo.start : open.s), lim = limFor(m, open.c);
   const tot = (spoken(m, now).map[open.c] || { sec: 0 }).sec, prior = tot - d;
   if (HG.key !== key){ HG = hgFresh(key); HG.mode = lim > 0 && prior >= lim ? "red" : "wait"; }
   if (HG.mode === "wait" && lim > 0 && tot >= lim){
@@ -1671,9 +1731,10 @@ function drawStage(now){
   const stage = document.getElementById("stage");
   const m = liveMeeting();
   if (!stage || !m || S.tab !== "reuniao") return;
-  const slot = m.slotSec, warnPct = m.warnPct || 80;
-  const open = openSeg(m);
-  const d = open ? segDur(open, m, now) : 0;
+  const open = openSeg(m), warnPct = m.warnPct || 80;
+  const slot = open ? slotFor(m, open.c) : m.slotSec;
+  const curMo = open ? moments(m, now).of.get(open) : null;
+  const d = curMo ? curMo.dur : 0, resumed = !!curMo && curMo.segs.length > 1;
   const rem = slot - d, over = Math.max(0, -rem);
   const frac = open ? Math.max(0, rem) / slot : 1;
   const st = !open ? "idle" : d >= slot ? "bad" : d >= slot * warnPct / 100 ? "warn" : "ok";
@@ -1686,12 +1747,12 @@ function drawStage(now){
   const big = !open ? fmt(slot) : rem > 0 ? fmt(Math.ceil(rem - 1e-9)) : "−" + fmt(over);
   setText("st-name", who ? who.name : "Ninguém com a palavra");
   if (open){
-    const tot = (spoken(m, now).map[open.c] || { sec: 0 }).sec, ps = personState(tot, m);
-    setText("st-total", "Total de " + who.name.split(" ")[0] + " na reunião: " + fmt(tot) + " de " + fmt(m.limitSec) + (ps === "bad" ? " · limite ultrapassado" : ""));
+    const tot = (spoken(m, now).map[open.c] || { sec: 0 }).sec, ps = personState(tot, m, open.c);
+    setText("st-total", (isLead(m, open.c) ? "Condutor · total de " : "Total de ") + who.name.split(" ")[0] + " na reunião: " + fmt(tot) + " de " + fmt(limFor(m, open.c)) + (ps === "bad" ? " · limite ultrapassado" : ""));
     const el = document.getElementById("st-total"); if (el && el.dataset.st !== ps){ el.dataset.st = ps; }
   } else setText("st-total", "Limite de " + fmt(m.limitSec) + " por consultor na reunião");
   setText("st-status", !open ? "Clique no nome do consultor para iniciar " + fmtSlot(slot) + " de fala"
-    : rem > 0 ? "restam " + fmt(Math.ceil(rem - 1e-9)) + " de " + fmt(slot) : "Tempo esgotado: " + fmt(over) + " além do momento");
+    : (rem > 0 ? "restam " + fmt(Math.ceil(rem - 1e-9)) + " de " + fmt(slot) : "Tempo esgotado: " + fmt(over) + " além do momento") + (resumed ? " · retomada do mesmo momento" : ""));
 
   if (S.display === "digital"){
     setText("dg-time", big);
@@ -1758,12 +1819,12 @@ function setT(key, val){ const e = document.querySelector('[data-t="' + key + '"
 function setBar(key, pct){ const e = document.querySelector('[data-bar="' + key + '"]'); if (e) e.style.width = Math.max(0, Math.min(100, pct)) + "%"; }
 
 function timelineHTML(m, now){
-  const start = m.startedAt, end = Math.max(m.endedAt || now, start + 60000), span = end - start;
+  const start = m.startedAt, end = Math.max(m.endedAt || now, start + 60000), span = end - start, MO = moments(m, now);
   const segs = m.segments.map(s => {
     const c = consultantInfo(s.c, m.participants.find(p => p.id === s.c));
     const d = segDur(s, m, now), se = s.e != null ? s.e : (m.endedAt || now);
     const left = (s.s - start) / span * 100, w = (se - s.s) / span * 100;
-    return '<span class="seg' + (d > m.slotSec ? " over" : "") + '" style="--c:' + esc(c.color) + ";left:" + left.toFixed(3) + "%;width:" + w.toFixed(3) + '%" title="' + esc(c.name + " · " + fmt(d) + " · " + dtTime.format(new Date(s.s))) + '"></span>';
+    return '<span class="seg' + ((MO.of.get(s) || {}).over ? " over" : "") + '" style="--c:' + esc(c.color) + ";left:" + left.toFixed(3) + "%;width:" + w.toFixed(3) + '%" title="' + esc(c.name + " · " + fmt(d) + " · " + dtTime.format(new Date(s.s))) + '"></span>';
   }).join("");
   const legend = m.participants.map(p => { const c = consultantInfo(p.id, p); return '<span><i style="--c:' + esc(c.color) + '"></i>' + esc(c.name) + "</span>"; }).join("") + '<span><i class="hatch"></i>Passou do momento</span>';
   return '<div class="timeline">' + segs + '</div><div class="tl-axis"><span>' + dtTime.format(new Date(start)) + "</span><span>" + dtTime.format(new Date(end)) + '</span></div><div class="legend">' + legend + "</div>";
@@ -1824,31 +1885,34 @@ function tick(force){
   const warnPct = m.warnPct || 80;
 
   // alertas (valem em qualquer aba)
-  if (alerted.meeting !== m.id || alerted.limit !== m.limitSec){ alerted.meeting = m.id; alerted.limit = m.limitSec; alerted.people = {}; }
+  const limKey = m.limitSec + "|" + m.leadId + "|" + m.leadLimitSec;
+  if (alerted.meeting !== m.id || alerted.limit !== limKey){ alerted.meeting = m.id; alerted.limit = limKey; alerted.people = {}; }
   m.participants.forEach(p => {
-    const sec = (sp.map[p.id] || { sec: 0 }).sec, a = alerted.people[p.id];
-    const w = sec >= m.limitSec * warnPct / 100, o = sec >= m.limitSec;
+    const sec = (sp.map[p.id] || { sec: 0 }).sec, a = alerted.people[p.id], L = limFor(m, p.id);
+    const w = sec >= L * warnPct / 100, o = sec >= L;
     if (!a){ alerted.people[p.id] = { warn: w, over: o }; return; }
     if (!a.warn && w){ a.warn = true; beep(1, 660); }
     if (!a.over && o){ a.over = true; beep(3, 520); const op = openSeg(m); if (op && op.c === p.id) timeUpFx(consultantInfo(p.id, p).name, true, "Limite total atingido"); }
   });
-  const segKey = open ? open.c + open.s : null;
-  if (alerted.seg !== segKey){ alerted.seg = segKey; const d = open ? segDur(open, m, now) : 0;
-    if (open && d < 3 && (sp.map[open.c] || { sec: 0 }).sec >= m.limitSec) timeUpFx(consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name, false, "Limite já ultrapassado"); alerted.segWarn = d >= m.slotSec * warnPct / 100; alerted.segOver = d >= m.slotSec; }
+  const curMo = open ? moments(m, now).of.get(open) : null, segSlot = open ? slotFor(m, open.c) : m.slotSec;
+  const segKey = open ? open.c + ":" + (curMo ? curMo.start : open.s) : null;
+  if (alerted.seg !== segKey){ alerted.seg = segKey; const d = curMo ? curMo.dur : 0;
+    if (open && d < 3 && (sp.map[open.c] || { sec: 0 }).sec >= limFor(m, open.c)) timeUpFx(consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name, false, "Limite já ultrapassado");
+    alerted.segWarn = d >= segSlot * warnPct / 100; alerted.segOver = d >= segSlot; }
   if (open){
-    const d = segDur(open, m, now);
-    if (!alerted.segWarn && d >= m.slotSec * warnPct / 100){ alerted.segWarn = true; beep(1, 880); }
-    if (!alerted.segOver && d >= m.slotSec){ alerted.segOver = true; beep(2, 990); timeUpFx(consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name); }
+    const d = curMo ? curMo.dur : 0;
+    if (!alerted.segWarn && d >= segSlot * warnPct / 100){ alerted.segWarn = true; beep(1, 880); }
+    if (!alerted.segOver && d >= segSlot){ alerted.segOver = true; beep(2, 990); timeUpFx(consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name); }
   }
 
   if (S.tab !== "reuniao" || $("#live-panel").hidden) return;
 
   // aviso permanente enquanto fala quem já passou do limite total
   { const st = document.getElementById("stage"); if (st){
-      const tot = open ? (sp.map[open.c] || { sec: 0 }).sec : 0, over = !!open && tot >= m.limitSec;
+      const tot = open ? (sp.map[open.c] || { sec: 0 }).sec : 0, over = !!open && tot >= limFor(m, open.c);
       let lb = st.querySelector(".fx-limit-banner");
       if (over){
-        const txt = "Acima do limite · " + consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name + " · +" + fmt(tot - m.limitSec);
+        const txt = "Acima do limite · " + consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name + " · +" + fmt(tot - limFor(m, open.c));
         if (!lb){ lb = document.createElement("div"); lb.className = "fx-limit-banner"; lb.setAttribute("role", "status"); st.appendChild(lb); }
         if (lb.textContent !== txt) lb.textContent = txt;
         st.classList.add("fx-limit");
@@ -1861,15 +1925,16 @@ function tick(force){
   const pillBox = document.querySelector('[data-t="budgetpill"]');
   const pk = ms.st + ms.over + "-" + ms.warn;
   if (pillBox && pillBox.dataset.st !== pk){ pillBox.dataset.st = pk; pillBox.innerHTML = pillHTML(ms); }
-  setT("remaining", ms.overNames.length ? "Acima do limite: " + m.participants.filter(p => personState((sp.map[p.id] || { sec: 0 }).sec, m) === "bad").map(p => consultantInfo(p.id, p).name.split(" ")[0] + " +" + fmt((sp.map[p.id].sec) - m.limitSec)).join(" · ") : "");
+  setT("remaining", ms.overNames.length ? "Acima do limite: " + m.participants.filter(p => personState((sp.map[p.id] || { sec: 0 }).sec, m, p.id) === "bad").map(p => consultantInfo(p.id, p).name.split(" ")[0] + " +" + fmt((sp.map[p.id].sec) - m.limitSec)).join(" · ") : "");
 
   m.participants.forEach(p => {
     const r = sp.map[p.id] || { sec: 0, turns: 0 };
     setT("tot-" + p.id, fmt(r.sec));
     setT("turns-" + p.id, r.turns + (r.turns === 1 ? " fala" : " falas"));
-    setBar("lim-" + p.id, r.sec / m.limitSec * 100);
-    setT("left-" + p.id, r.sec < m.limitSec ? "restam " + fmt(Math.ceil(m.limitSec - r.sec - 1e-9)) : "+" + fmt(r.sec - m.limitSec) + " acima");
-    const pst = personState(r.sec, m);
+    const L = limFor(m, p.id);
+    setBar("lim-" + p.id, r.sec / L * 100);
+    setT("left-" + p.id, r.sec < L ? "restam " + fmt(Math.ceil(L - r.sec - 1e-9)) : "+" + fmt(r.sec - L) + " acima");
+    const pst = personState(r.sec, m, p.id);
     const card = document.querySelector('.pcard[data-cid="' + p.id + '"]');
     if (card){
       card.classList.toggle("speaking", !!open && open.c === p.id); card.setAttribute("aria-pressed", String(!!open && open.c === p.id));
@@ -1934,7 +1999,8 @@ function aggregate(meetings){
       if (!by.has(id)){ const ci = consultantInfo(id, p); by.set(id, { ...ci, meetings: 0, sec: 0, turns: 0, over: 0, longest: 0, overLimit: 0, limitSum: 0 }); }
       const e = by.get(id), r = sp.map[id] || { sec: 0, turns: 0, over: 0, longest: 0 };
       e.meetings++; e.sec += r.sec; e.turns += r.turns; e.over += r.over; e.longest = Math.max(e.longest, r.longest);
-      e.limitSum += m.limitSec; if (r.sec > m.limitSec) e.overLimit++;
+      e.limitSum += limFor(m, id); if (r.sec > limFor(m, id)) e.overLimit++;
+      if (isLead(m, id)) e.leadCount = (e.leadCount || 0) + 1;
       turns += r.turns; over += r.over;
     });
     total += sp.total;
@@ -1974,7 +2040,7 @@ function consultantTable(agg, opts){
   const head = "<tr><th>Consultor</th>" + (opts.period ? '<th class="n">Reuniões</th>' : "") + '<th class="n">Tempo de fala</th>' + (opts.period ? '<th class="n">Reuniões acima do limite</th>' : '<th class="n">Uso do limite</th>') + '<th class="bar-cell">Participação</th><th class="n">% do total</th><th class="n">Falas</th><th class="n">Média por fala</th><th class="n">Maior fala</th><th class="n">Falas acima do momento</th>' + (opts.period ? '<th class="n">Média por reunião</th>' : "") + "</tr>";
   const body = agg.rows.map(r => {
     const pctOver = r.turns ? r.over / r.turns * 100 : 0;
-    return '<tr><td><div class="who"><span class="dot" style="--c:' + esc(r.color) + '"></span><span>' + esc(r.name) + (r.role ? "<small>" + esc(r.role) + "</small>" : "") + "</span></div></td>" +
+    return '<tr><td><div class="who"><span class="dot" style="--c:' + esc(r.color) + '"></span><span>' + esc(r.name) + (r.leadCount ? ' <span class="lead-tag inline">' + (opts.period ? "Condutor em " + r.leadCount : "Condutor") + "</span>" : "") + (r.role ? "<small>" + esc(r.role) + "</small>" : "") + "</span></div></td>" +
       (opts.period ? '<td class="n">' + r.meetings + "</td>" : "") +
       '<td class="n"><b>' + fmt(r.sec) + "</b></td>" +
       (opts.period
@@ -2003,6 +2069,7 @@ function meetingReportHTML(m){
   return '<div class="panel"><div class="section-head"><div><div class="eyebrow">' + esc(dtFull.format(new Date(m.startedAt))) + " – " + esc(dtTime.format(new Date(m.endedAt))) + "</div>" + titleBlock + "</div>" +
       '<div class="row">' + pillHTML(ms) + '</div></div></div>' +
     '<div class="tiles">' +
+      (m.leadId ? tile("Condutor", consultantInfo(m.leadId, m.participants.find(p => p.id === m.leadId)).name, fmtSlot(slotFor(m, m.leadId)) + " por momento · " + fmtSlot(limFor(m, m.leadId)) + " no total") : "") +
       tile("Limite por consultor", fmt(m.limitSec), ms.over ? ms.over + " de " + m.participants.length + " passaram do limite" : "ninguém passou do limite", ms.st) +
       tile("Tempo de fala", fmt(agg.total), "soma de todos os consultores") +
       tile("Duração da reunião", fmt(dur), "fala ocupou " + Math.round(dur ? agg.total / dur * 100 : 0) + "% do tempo") +
@@ -2015,12 +2082,12 @@ function meetingReportHTML(m){
     '<details class="danger-zone" data-keep="' + esc(m.id) + '"><summary>Mais opções da reunião</summary><div class="danger-body"><p class="muted small">Excluir apaga esta reunião e todas as falas registradas, inclusive do relatório semanal e mensal. Não dá para desfazer.</p><button class="btn danger" type="button" id="del-meeting" data-id="' + esc(m.id) + '" data-write>Excluir reunião</button></div></details>';
 }
 function turnRows(m){
-  const base = m.recStart || m.startedAt;
+  const base = m.recStart || m.startedAt, MO = moments(m, m.endedAt || Date.now());
   return m.segments.slice().sort((a, b) => a.s - b.s).map((sg, i) => {
     const c = consultantInfo(sg.c, m.participants.find(p => p.id === sg.c));
     const e = sg.e != null ? sg.e : (m.endedAt || Date.now());
     return { n: i + 1, id: sg.c, name: c.name, role: c.role, color: c.color, start: sg.s, end: e,
-      offStart: (sg.s - base) / 1000, offEnd: (e - base) / 1000, dur: (e - sg.s) / 1000, over: (e - sg.s) / 1000 > m.slotSec };
+      offStart: (sg.s - base) / 1000, offEnd: (e - base) / 1000, dur: (e - sg.s) / 1000, over: !!(MO.of.get(sg) || {}).over, resumed: (MO.of.get(sg) || { segs: [] }).segs.indexOf(sg) > 0 };
   });
 }
 function turnLogHTML(m){
@@ -2036,7 +2103,7 @@ function turnLogHTML(m){
       '<div class="row" style="align-self:end"><button class="btn primary" type="submit">Salvar</button>' + (m.meetUrl ? '<a class="btn ghost" href="' + esc(m.meetUrl) + '" target="_blank" rel="noopener">Abrir no Meet</a>' : "") + "</div>" +
     "</form>" +
     (rows.length ? '<div class="table-wrap"><table><tr><th class="n">Nº</th><th>Consultor</th><th class="n">Na gravação</th><th class="n">Até</th><th class="n">Duração</th><th class="n">Horário</th></tr>' +
-      rows.map(r => '<tr><td class="n">' + r.n + '</td><td><div class="who"><span class="dot" style="--c:' + esc(r.color) + '"></span><span>' + esc(r.name) + "</span></div></td>" +
+      rows.map(r => '<tr><td class="n">' + r.n + '</td><td><div class="who"><span class="dot" style="--c:' + esc(r.color) + '"></span><span>' + esc(r.name) + (r.resumed ? ' <small class="muted">retomada</small>' : "") + "</span></div></td>" +
         '<td class="n"><b>' + (r.offStart < 0 ? '<span class="muted">antes da gravação</span>' : fmtHMS(r.offStart)) + "</b></td>" +
         '<td class="n">' + (r.offEnd < 0 ? "–" : fmtHMS(r.offEnd)) + "</td>" +
         '<td class="n' + (r.over ? " bad-text" : "") + '">' + fmt(r.dur) + "</td>" +
@@ -2097,12 +2164,12 @@ function periodReportHTML(kind){
 function periodRows(meetings){
   const out = [];
   meetings.slice().sort((a, b) => a.startedAt - b.startedAt).forEach(m => {
-    const base = m.recStart || m.startedAt, endAt = m.endedAt || Date.now();
+    const base = m.recStart || m.startedAt, endAt = m.endedAt || Date.now(), MO = moments(m, endAt);
     m.participants.forEach(p => {
       const c = consultantInfo(p.id, p), segs = m.segments.filter(sg => sg.c === p.id).sort((a, b) => a.s - b.s);
       if (!segs.length) out.push({ m, name: c.name, role: c.role, n: 0 });
-      segs.forEach((sg, i) => { const e = sg.e != null ? sg.e : endAt;
-        out.push({ m, name: c.name, role: c.role, n: i + 1, start: sg.s, end: e, dur: (e - sg.s) / 1000, over: (e - sg.s) / 1000 > m.slotSec, offS: (sg.s - base) / 1000, offE: (e - base) / 1000, hasRec: !!m.recStart }); });
+      segs.forEach((sg, i) => { const e = sg.e != null ? sg.e : endAt, mo = MO.of.get(sg) || { n: i + 1, over: false, segs: [sg] };
+        out.push({ m, name: c.name + (isLead(m, p.id) ? " (condutor)" : ""), role: c.role, n: mo.n + (mo.segs.indexOf(sg) > 0 ? " (retomada)" : ""), start: sg.s, end: e, dur: (e - sg.s) / 1000, over: mo.over, offS: (sg.s - base) / 1000, offE: (e - base) / 1000, hasRec: !!m.recStart }); });
     });
   });
   return out;
@@ -2161,7 +2228,7 @@ function xlsxBlob(){
   const tz = ms => (ms - new Date(ms).getTimezoneOffset() * 60000) / 86400000 + 25569;
   const per = [PERIOD_HEAD.map(B)];
   periodRows(r.meetings).forEach(x => per.push(x.n === 0 ? [x.m.title, x.name, x.role, "", "", "", "", "", "sem falas", "", ""] :
-    [x.m.title, x.name, x.role, { n: x.n, st: 0 }, { n: Math.floor(tz(x.start)), st: 3 }, { n: tz(Math.floor(x.start / 1000) * 1000) % 1, st: 2 }, { n: tz(Math.floor(x.end / 1000) * 1000) % 1, st: 2 },
+    [x.m.title, x.name, x.role, (typeof x.n === "number" ? { n: x.n, st: 0 } : String(x.n)), { n: Math.floor(tz(x.start)), st: 3 }, { n: tz(Math.floor(x.start / 1000) * 1000) % 1, st: 2 }, { n: tz(Math.floor(x.end / 1000) * 1000) % 1, st: 2 },
      { n: Math.floor(x.dur) / 86400, st: 4 }, x.over ? "sim" : "não", x.hasRec ? { n: Math.max(0, x.offS) / 86400, st: 4 } : "", x.hasRec ? { n: Math.max(0, x.offE) / 86400, st: 4 } : ""]));
   per.__freeze = true;
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -2227,7 +2294,9 @@ function resetConsForm(){ S.editConsultantId = null; S.formColor = null; $("#cf-
 
 /* ---------------- configurações ---------------- */
 function renderSettings(){
-  const map = { "set-slot": S.settings.slotMin, "set-limit": S.settings.limitMin, "set-warn": S.settings.warnPct };
+  const map = { "set-slot": S.settings.slotMin, "set-limit": S.settings.limitMin, "set-warn": S.settings.warnPct,
+    "set-lead-slot": S.settings.leadSlotMin || S.settings.slotMin, "set-lead-limit": S.settings.leadLimitMin || S.settings.limitMin * 2,
+    "set-resume": S.settings.resumeSec != null ? S.settings.resumeSec : 60 };
   Object.keys(map).forEach(id => { const i = document.getElementById(id); if (document.activeElement !== i && !i.dataset.touched) i.value = map[id]; });
   $("#set-sound").checked = S.sound;
   $("#example-panel").hidden = !(S.consultants.some(c => c.example) || S.meetings.some(m => m.example));
@@ -2268,7 +2337,12 @@ document.addEventListener("click", e => {
   if (t.id === "sound-toggle"){ S.sound = !S.sound; lsSet("cf-sound", S.sound); if (S.sound){ unlockAudio(); beep(1, 880); } render(); return; }
   if (t.id === "adjust-toggle"){
     const f = $("#adjust-form"), m = liveMeeting(); if (!m) return;
-    f.hidden = !f.hidden; if (!f.hidden){ $("#adj-slot").value = m.slotSec / 60; $("#adj-limit").value = m.limitSec / 60; $("#adj-slot").focus(); } return;
+    f.hidden = !f.hidden; if (!f.hidden){ $("#adj-slot").value = m.slotSec / 60; $("#adj-limit").value = m.limitSec / 60;
+      $("#adj-lead").innerHTML = '<option value="">Sem condutor</option>' + m.participants.map(p => '<option value="' + esc(p.id) + '">' + esc(consultantInfo(p.id, p).name) + "</option>").join("");
+      $("#adj-lead").value = m.leadId || "";
+      $("#adj-lead-slot").value = (m.leadSlotSec || Math.round((S.settings.leadSlotMin || S.settings.slotMin) * 60)) / 60;
+      $("#adj-lead-limit").value = (m.leadLimitSec || Math.round((S.settings.leadLimitMin || S.settings.limitMin * 2) * 60)) / 60;
+      $("#adj-resume").value = resumeTol(m); $("#adj-slot").focus(); } return;
   }
   if (t.id === "adjust-cancel"){ $("#adjust-form").hidden = true; return; }
   if (t.id === "title-edit"){
@@ -2349,7 +2423,8 @@ document.addEventListener("change", e => {
   if (t.id === "rep-meeting"){ S.reportMeetingId = t.value; S.editTitleId = null; render(); return; }
   if (t.id === "set-sound"){ S.sound = t.checked; lsSet("cf-sound", S.sound); if (S.sound){ unlockAudio(); beep(1, 880); } return; }
 });
-document.addEventListener("input", e => { if (["start-slot","start-limit","set-slot","set-limit","set-warn"].includes(e.target.id)) e.target.dataset.touched = "1"; });
+document.addEventListener("input", e => { if (["start-slot","start-limit","start-lead-slot","start-lead-limit","set-slot","set-limit","set-warn","set-lead-slot","set-lead-limit","set-resume"].includes(e.target.id)) e.target.dataset.touched = "1"; });
+document.addEventListener("change", e => { if (e.target.id === "start-lead"){ e.target.dataset.touched = "1"; document.querySelectorAll(".lead-f").forEach(f => f.hidden = !e.target.value); } });
 
 function drawInvite(){
   const url = S.settings.roomCode ? filaUrl() : "";
@@ -2438,10 +2513,11 @@ $("#cons-form").addEventListener("submit", e => {
 $("#settings-form").addEventListener("submit", e => {
   e.preventDefault();
   const slot = parseFloat($("#set-slot").value), limit = parseFloat($("#set-limit").value), warn = parseFloat($("#set-warn").value);
-  if (!(slot > 0) || !(limit > 0) || !(warn >= 50 && warn <= 95)){ $("#set-error").textContent = "Confira os valores: tempos maiores que zero e aviso entre 50% e 95%."; return; }
+  const lSlot = parseFloat($("#set-lead-slot").value), lLimit = parseFloat($("#set-lead-limit").value), resume = parseFloat($("#set-resume").value);
+  if (!(slot > 0) || !(limit > 0) || !(lSlot > 0) || !(lLimit > 0) || !(warn >= 50 && warn <= 95) || !(resume >= 0 && resume <= 600)){ $("#set-error").textContent = "Confira os valores: tempos maiores que zero, retomada entre 0 e 600 s e aviso entre 50% e 95%."; return; }
   $("#set-error").textContent = "";
-  S.settings = { slotMin: slot, limitMin: limit, warnPct: warn };
-  ["set-slot","set-limit","set-warn"].forEach(id => document.getElementById(id).dataset.touched = "");
+  S.settings = Object.assign({}, S.settings, { slotMin: slot, limitMin: limit, warnPct: warn, leadSlotMin: lSlot, leadLimitMin: lLimit, resumeSec: Math.round(resume) });
+  ["set-slot","set-limit","set-warn","set-lead-slot","set-lead-limit","set-resume"].forEach(id => document.getElementById(id).dataset.touched = "");
   putSettings(); toast("Padrões salvos");
 });
 $("#rec-form").addEventListener("submit", e => {
@@ -2488,8 +2564,10 @@ $("#adjust-form").addEventListener("submit", e => {
   e.preventDefault();
   const cur = liveMeeting(); if (!cur) return;
   const slot = parseFloat($("#adj-slot").value), limit = parseFloat($("#adj-limit").value);
-  if (!(slot > 0) || !(limit > 0)) return;
+  const lead = $("#adj-lead").value || null, lSlot = parseFloat($("#adj-lead-slot").value), lLimit = parseFloat($("#adj-lead-limit").value), resume = parseFloat($("#adj-resume").value);
+  if (!(slot > 0) || !(limit > 0) || (lead && (!(lSlot > 0) || !(lLimit > 0))) || !(resume >= 0)){ toast("Confira os valores"); return; }
   const m = clone(cur); m.slotSec = Math.round(slot * 60); m.limitSec = Math.round(limit * 60);
+  m.leadId = lead; m.leadSlotSec = lead ? Math.round(lSlot * 60) : null; m.leadLimitSec = lead ? Math.round(lLimit * 60) : null; m.resumeSec = Math.round(resume);
   $("#adjust-form").hidden = true; putMeeting(m); toast("Limites desta reunião atualizados");
 });
 let rmId = null;

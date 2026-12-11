@@ -109,17 +109,17 @@ let chan = null, pollT = null;
 function fmt(sec){ sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); }
 function myCardHTML(x, speaking){
   const now = Date.now() - P.off;
-  const cur = speaking && x.since ? Math.max(0, (now - x.since) / 1000) : 0;
+  const cur = speaking && x.since ? Math.max(0, (now - x.since) / 1000) : 0, curMo = cur + (speaking ? (x.mb || 0) : 0);
   const tot = (x.sec || 0) + cur, lim = x.lim || 0, warnAt = lim * (x.warn || 80) / 100;
   const st = lim && tot >= lim ? "bad" : lim && tot >= warnAt ? "warn" : "";
   const pct = lim ? Math.min(100, tot / lim * 100) : 0;
   const left = !lim ? "" : tot < lim ? "restam " + fmt(Math.ceil(lim - tot - 1e-9)) : "+" + fmt(tot - lim) + " acima";
-  let h = '<div class="pv-card pv-me ' + st + '" style="--c:' + esc(x.color) + '"><span class="lbl">Seu tempo de fala</span><span class="tot">' + fmt(tot) + "</span>" +
+  let h = '<div class="pv-card pv-me ' + st + '" style="--c:' + esc(x.color) + '"><span class="lbl">' + (x.lead ? "Seu tempo de fala · condutor" : "Seu tempo de fala") + '</span><span class="tot">' + fmt(tot) + "</span>" +
     (lim ? '<span class="of">de ' + fmt(lim) + " na reunião</span>" : "") +
     (lim ? '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' : "") +
     '<div class="foot"><span class="left' + (st === "bad" ? " over" : "") + '">' + left + "</span><span><b>" + (x.turns || 0) + "</b> " + ((x.turns || 0) === 1 ? "fala" : "falas") + "</span></div>";
   if (speaking && x.slot){
-    const rem = x.slot - cur;
+    const rem = x.slot - curMo;
     h += '<div class="pv-turn' + (rem < 0 ? " over" : "") + '">' + (rem >= 0 ? "Restam neste momento de fala" : "Tempo do momento de fala esgotado") + "<b>" + (rem >= 0 ? fmt(Math.ceil(rem - 1e-9)) : "+" + fmt(-rem)) + "</b></div>";
   }
   return h + "</div>";
