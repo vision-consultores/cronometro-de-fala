@@ -118,8 +118,10 @@ function myCardHTML(x, speaking){
     (lim ? '<span class="of">de ' + fmt(lim) + " na reunião</span>" : "") +
     (lim ? '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div>' : "") +
     '<div class="foot"><span class="left' + (st === "bad" ? " over" : "") + '">' + left + "</span><span><b>" + (x.turns || 0) + "</b> " + ((x.turns || 0) === 1 ? "fala" : "falas") + "</span></div>";
-  if (speaking && x.slot){
-    const rem = x.slot - curMo;
+  if (speaking && lim && tot >= lim) h += '<div class="pv-turn over">Tempo excedido: agora usa o tempo dos demais<b>+' + fmt(tot - lim) + "</b></div>";
+  else if (speaking && x.slot){
+    // a janela nunca passa do saldo que resta do limite total
+    const rem = (lim ? Math.min(x.slot, lim - (x.sec || 0) + (x.mb || 0)) : x.slot) - curMo;
     h += '<div class="pv-turn' + (rem < 0 ? " over" : "") + '">' + (rem >= 0 ? "Restam neste momento de fala" : "Tempo do momento de fala esgotado") + "<b>" + (rem >= 0 ? fmt(Math.ceil(rem - 1e-9)) : "+" + fmt(-rem)) + "</b></div>";
   }
   return h + "</div>";

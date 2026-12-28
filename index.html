@@ -434,6 +434,7 @@ body.time-up::after{content:"";position:fixed;inset:0;pointer-events:none;z-inde
 }
 
 .fx-limit-banner{position:absolute;top:10px;left:14px;z-index:5;background:var(--bad);color:#fff;padding:6px 16px;border-radius:999px;font-size:clamp(13px,2.2vh,20px);font-weight:700;white-space:nowrap;max-width:calc(100% - 28px);overflow:hidden;text-overflow:ellipsis;animation:tu-soft 2.4s ease-in-out infinite}
+.fx-limit-banner{pointer-events:none}
 .stage.fx-limit{box-shadow:inset 0 0 0 3px var(--bad)}
 .stage.fx-up .fx-limit-banner{display:none}
 @keyframes tu-soft{0%,100%{opacity:1}50%{opacity:.72}}
@@ -539,6 +540,11 @@ body.need-login header,body.need-login main{display:none !important}
 .inv-code b{font-size:20px;letter-spacing:.12em;font-family:var(--font-display)}
 #inv-qr-box svg{width:170px;height:170px;border-radius:10px;border:1px solid var(--line);flex:none;background:#fff}
 /* condutor */
+.stage{isolation:isolate}
+.stage.fx-limit .stage-top>.eyebrow{visibility:hidden}
+@media (max-width:760px){.fx-limit-banner{position:static;order:-1;align-self:stretch;max-width:none;white-space:normal;text-align:center;border-radius:14px;line-height:1.3;margin-bottom:8px}.stage.fx-limit .stage-top>.eyebrow{display:none}}
+.live-lead-l{display:inline-flex;align-items:center;gap:6px}
+.live-lead-l select{padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-weight:700;max-width:200px}
 .settings-limits .form-grid{align-items:start;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .lead-tag{position:static;align-self:center;margin:-6px 0 2px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--c) 40%,transparent);padding:2px 8px;border-radius:999px}
 .lead-tag.inline{position:static;display:inline-block;margin-left:6px;vertical-align:middle;--c:var(--accent)}
@@ -748,6 +754,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px;font-weight:600
             <span>Duração <b class="num" data-t="wall">0:00</b></span>
             <span>Momento de fala <b id="live-slot"></b></span>
             <span>Limite por consultor <b id="live-limit"></b></span>
+            <label class="live-lead-l">Condutor <select id="live-lead-sel" data-write aria-label="Condutor da reunião"></select></label>
             <span id="live-lead"></span>
             <span id="live-rec"></span>
           </div>
@@ -1256,7 +1263,22 @@ function segDur(seg, m, now){ const end = seg.e != null ? seg.e : (m.endedAt || 
 function openSeg(m){ return m.segments.find(s => s.e == null) || null; }
 /* Condutor da reunião: pode ter momento de fala e limite total próprios */
 function isLead(m, pid){ return !!m && !!m.leadId && m.leadId === pid; }
-function limFor(m, pid){ return isLead(m, pid) && m.leadLimitSec ? m.leadLimitSec : m.limitSec; }
+function limFor(m, pid){
+  if (isLead(m, pid) && m.leadLimitSec) return m.leadLimitSec;
+  return m.leadKeep && m.leadKeep[pid] ? Math.max(m.leadKeep[pid], m.limitSec) : m.limitSec;
+}
+/* Troca de condutor durante a reunião. Quem já falou enquanto conduzia mantém o limite de condutor nesta reunião,
+   para não aparecer como excedido só por ter passado a condução adiante. */
+function setLead(m, pid, now){
+  if ((m.leadId || null) === (pid || null)) return;
+  const old = m.leadId, since = m.leadSince || m.startedAt;
+  if (old && m.leadLimitSec && m.segments.some(g => g.c === old && (g.e != null ? g.e : now) > since)){ m.leadKeep = Object.assign({}, m.leadKeep, { [old]: m.leadLimitSec }); }
+  m.leadId = pid || null; m.leadSince = pid ? now : null;
+  if (pid){
+    m.leadSlotSec = m.leadSlotSec || Math.round((S.settings.leadSlotMin || S.settings.slotMin) * 60);
+    m.leadLimitSec = m.leadLimitSec || Math.round((S.settings.leadLimitMin || S.settings.limitMin * 2) * 60);
+  }
+}
 function slotFor(m, pid){ return isLead(m, pid) && m.leadSlotSec ? m.leadSlotSec : m.slotSec; }
 function resumeTol(m){ return m && m.resumeSec != null ? m.resumeSec : 60; }
 /* Momentos de fala: se a mesma pessoa retoma a palavra pouco depois (interrupção curta),
@@ -1270,6 +1292,16 @@ function moments(m, now){
   });
   list.forEach(mo => mo.over = mo.dur > slotFor(m, mo.c));
   return { list, of };
+}
+/* Situação de quem está com a palavra:
+   - exceeded: já tinha passado do limite total ao receber a palavra; mostra o excesso acumulado, sem nova janela;
+   - senão, a janela é o momento de fala, nunca maior que o saldo que resta do limite total. */
+function turnInfo(m, now){
+  const open = openSeg(m); if (!open) return null;
+  const mo = moments(m, now).of.get(open), d = mo.dur, base = slotFor(m, open.c), lim = limFor(m, open.c);
+  const tot = m.segments.reduce((a, g) => g.c === open.c ? a + segDur(g, m, now) : a, 0);
+  const saldo = lim - (tot - d), exceeded = tot - segDur(open, m, now) >= lim;
+  return { open, mo, d, base, lim, tot, exceeded, capped: saldo <= base, slot: exceeded ? 0 : Math.min(base, saldo), excess: Math.max(0, tot - lim) };
 }
 function spoken(m, now){
   const map = {}; let total = 0;
@@ -1474,7 +1506,10 @@ function renderLive(m){
   $("#live-slot").textContent = fmtSlot(m.slotSec);
   $("#live-limit").textContent = fmtSlot(m.limitSec);
   { const lp = m.leadId && m.participants.find(p => p.id === m.leadId);
-    $("#live-lead").innerHTML = lp ? 'Condutor <b>' + esc(consultantInfo(lp.id, lp).name) + "</b> · " + fmtSlot(slotFor(m, lp.id)) + " por momento, " + fmtSlot(limFor(m, lp.id)) + " no total" : ""; }
+    $("#live-lead").textContent = lp ? fmtSlot(slotFor(m, lp.id)) + " por momento, " + fmtSlot(limFor(m, lp.id)) + " no total" : "";
+    const ls = $("#live-lead-sel"), lh = '<option value="">Sem condutor</option>' + m.participants.map(p => '<option value="' + esc(p.id) + '">' + esc(consultantInfo(p.id, p).name) + "</option>").join("");
+    if (ls.dataset.h !== lh){ ls.dataset.h = lh; ls.innerHTML = lh; }
+    ls.value = lp ? lp.id : ""; ls.disabled = !!S.readOnly; }
   $("#live-rec").innerHTML = (m.meetUrl ? '<a href="' + esc(m.meetUrl) + '" target="_blank" rel="noopener">Abrir no Meet</a> · ' : "") +
     (m.recStart ? 'Gravação desde <b>' + esc(dtClock.format(new Date(m.recStart))) + "</b>" : '<span style="color:var(--warn);font-weight:600">Início da gravação não marcado</span>');
   $("#rec-mark").hidden = !!m.recStart;
@@ -1524,7 +1559,7 @@ function renderLive(m){
 const REDUCED_MOTION = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(e){ return false; } })();
 const SVGNS = 'xmlns="http://www.w3.org/2000/svg"';
 function visualHTML(m){
-  const slot = m.slotSec;
+  const op = openSeg(m), slot = op ? slotFor(m, op.c) : m.slotSec;
   if (S.display === "analog"){
     const cx = 150, cy = 150, R = 132;
     const steps = [10,15,30,60,120,300,600,900,1800,3600];
@@ -1732,19 +1767,18 @@ function drawStage(now){
   const m = liveMeeting();
   if (!stage || !m || S.tab !== "reuniao") return;
   const open = openSeg(m), warnPct = m.warnPct || 80;
-  const slot = open ? slotFor(m, open.c) : m.slotSec;
-  const curMo = open ? moments(m, now).of.get(open) : null;
-  const d = curMo ? curMo.dur : 0, resumed = !!curMo && curMo.segs.length > 1;
-  const rem = slot - d, over = Math.max(0, -rem);
+  const ti = turnInfo(m, now), slot = ti ? ti.base : m.slotSec, exceeded = !!ti && ti.exceeded;
+  const d = ti ? ti.d : 0, resumed = !!ti && ti.mo.segs.length > 1;
+  const rem = !ti ? slot : exceeded ? -ti.excess : ti.slot - d, over = Math.max(0, -rem);
   const frac = open ? Math.max(0, rem) / slot : 1;
-  const st = !open ? "idle" : d >= slot ? "bad" : d >= slot * warnPct / 100 ? "warn" : "ok";
+  const st = !open ? "idle" : rem <= 0 ? "bad" : d >= ti.slot * warnPct / 100 ? "warn" : "ok";
   const who = open ? consultantInfo(open.c, m.participants.find(p => p.id === open.c)) : null;
   if (stageCache.state !== st || stageCache.who !== (who && who.color)){
     stageCache.state = st; stageCache.who = who && who.color;
     stage.dataset.state = st;
     stage.style.setProperty("--sc", st === "ok" ? who.color : st === "warn" ? "var(--warn)" : st === "bad" ? "var(--bad)" : "var(--muted)");
   }
-  const big = !open ? fmt(slot) : rem > 0 ? fmt(Math.ceil(rem - 1e-9)) : "−" + fmt(over);
+  const big = !open ? fmt(slot) : rem > 0 ? fmt(Math.ceil(rem - 1e-9)) : (exceeded || (ti && ti.capped) ? "+" : "−") + fmt(over);
   setText("st-name", who ? who.name : "Ninguém com a palavra");
   if (open){
     const tot = (spoken(m, now).map[open.c] || { sec: 0 }).sec, ps = personState(tot, m, open.c);
@@ -1752,7 +1786,8 @@ function drawStage(now){
     const el = document.getElementById("st-total"); if (el && el.dataset.st !== ps){ el.dataset.st = ps; }
   } else setText("st-total", "Limite de " + fmt(m.limitSec) + " por consultor na reunião");
   setText("st-status", !open ? "Clique no nome do consultor para iniciar " + fmtSlot(slot) + " de fala"
-    : (rem > 0 ? "restam " + fmt(Math.ceil(rem - 1e-9)) + " de " + fmt(slot) : "Tempo esgotado: " + fmt(over) + " além do momento") + (resumed ? " · retomada do mesmo momento" : ""));
+    : exceeded ? "Excesso acumulado na reunião"
+    : (rem > 0 ? "restam " + fmt(Math.ceil(rem - 1e-9)) + (ti.capped ? " do tempo total na reunião" : " de " + fmt(slot)) : ti.capped ? "Tempo total esgotado: " + fmt(over) + " de excesso" : "Tempo esgotado: " + fmt(over) + " além do momento") + (resumed && !ti.capped ? " · retomada do mesmo momento" : ""));
 
   if (S.display === "digital"){
     setText("dg-time", big);
@@ -1790,7 +1825,8 @@ function drawStage(now){
         flowing = false;
       } else flowing = r > 0;
     }
-    if (S.display === "hourglass" && flips > 1 && stageCache.flips !== flips){ if (stageCache.flips) timeUpFx(who && who.name, false); stageCache.flips = flips; }
+    if (stageCache.flipKey !== (open && open.s)){ stageCache.flipKey = open && open.s; stageCache.flips = flips; }
+    else if (stageCache.flips !== flips){ if (flips > 1) timeUpFx(who && who.name, false, exceeded ? "Tempo excedido" : null); stageCache.flips = flips; }
     setAttr("hg-body", "transform", angle ? "rotate(" + angle.toFixed(2) + " 100 150)" : "");
     const topY = 150 - 98 * Math.pow(r, 0.7);
     setAttr("hg-top", "y", topY.toFixed(2));
@@ -1800,7 +1836,7 @@ function drawStage(now){
     setAttr("hg-bot", "d", fill <= 0.002 ? "" : "M40,272 L40," + (by + 8).toFixed(1) + " Q100," + (by - 12).toFixed(1) + " 160," + (by + 8).toFixed(1) + " L160,272 Z");
     setAttr("hg-stream", "y2", Math.min(268, by + 2).toFixed(1));
     setAttr("hg-stream", "visibility", flowing ? "visible" : "hidden");
-    setText("hg-flips", isOver ? (flips === 1 ? "Ampulheta virada: contando o tempo além do momento" : "Ampulheta virada " + flips + " vezes: " + fmt(over) + " além do momento") : "");
+    setText("hg-flips", isOver && (exceeded || ti.capped) ? "Contando o excesso acumulado na reunião" : isOver ? (flips === 1 ? "Ampulheta virada: contando o tempo além do momento" : "Ampulheta virada " + flips + " vezes: " + fmt(over) + " além do momento") : "");
     setText("hg-time", big);
     hgScene(now, m, open, d, r, stage);
   }
@@ -1885,7 +1921,7 @@ function tick(force){
   const warnPct = m.warnPct || 80;
 
   // alertas (valem em qualquer aba)
-  const limKey = m.limitSec + "|" + m.leadId + "|" + m.leadLimitSec;
+  const limKey = m.limitSec + "|" + m.leadId + "|" + m.leadLimitSec + "|" + JSON.stringify(m.leadKeep || {});
   if (alerted.meeting !== m.id || alerted.limit !== limKey){ alerted.meeting = m.id; alerted.limit = limKey; alerted.people = {}; }
   m.participants.forEach(p => {
     const sec = (sp.map[p.id] || { sec: 0 }).sec, a = alerted.people[p.id], L = limFor(m, p.id);
@@ -1894,7 +1930,7 @@ function tick(force){
     if (!a.warn && w){ a.warn = true; beep(1, 660); }
     if (!a.over && o){ a.over = true; beep(3, 520); const op = openSeg(m); if (op && op.c === p.id) timeUpFx(consultantInfo(p.id, p).name, true, "Limite total atingido"); }
   });
-  const curMo = open ? moments(m, now).of.get(open) : null, segSlot = open ? slotFor(m, open.c) : m.slotSec;
+  const ti = turnInfo(m, now), curMo = ti && ti.mo, segSlot = ti ? ti.slot : m.slotSec;
   const segKey = open ? open.c + ":" + (curMo ? curMo.start : open.s) : null;
   if (alerted.seg !== segKey){ alerted.seg = segKey; const d = curMo ? curMo.dur : 0;
     if (open && d < 3 && (sp.map[open.c] || { sec: 0 }).sec >= limFor(m, open.c)) timeUpFx(consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name, false, "Limite já ultrapassado");
@@ -1902,7 +1938,7 @@ function tick(force){
   if (open){
     const d = curMo ? curMo.dur : 0;
     if (!alerted.segWarn && d >= segSlot * warnPct / 100){ alerted.segWarn = true; beep(1, 880); }
-    if (!alerted.segOver && d >= segSlot){ alerted.segOver = true; beep(2, 990); timeUpFx(consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name); }
+    if (!alerted.segOver && d >= segSlot){ alerted.segOver = true; if (!ti.capped && !ti.exceeded) beep(2, 990), timeUpFx(consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name); }
   }
 
   if (S.tab !== "reuniao" || $("#live-panel").hidden) return;
@@ -1912,7 +1948,7 @@ function tick(force){
       const tot = open ? (sp.map[open.c] || { sec: 0 }).sec : 0, over = !!open && tot >= limFor(m, open.c);
       let lb = st.querySelector(".fx-limit-banner");
       if (over){
-        const txt = "Acima do limite · " + consultantInfo(open.c, m.participants.find(p => p.id === open.c)).name + " · +" + fmt(tot - limFor(m, open.c));
+        const txt = "Tempo excedido: agora usa o tempo dos demais · +" + fmt(tot - limFor(m, open.c));
         if (!lb){ lb = document.createElement("div"); lb.className = "fx-limit-banner"; lb.setAttribute("role", "status"); st.appendChild(lb); }
         if (lb.textContent !== txt) lb.textContent = txt;
         st.classList.add("fx-limit");
@@ -1925,7 +1961,7 @@ function tick(force){
   const pillBox = document.querySelector('[data-t="budgetpill"]');
   const pk = ms.st + ms.over + "-" + ms.warn;
   if (pillBox && pillBox.dataset.st !== pk){ pillBox.dataset.st = pk; pillBox.innerHTML = pillHTML(ms); }
-  setT("remaining", ms.overNames.length ? "Acima do limite: " + m.participants.filter(p => personState((sp.map[p.id] || { sec: 0 }).sec, m, p.id) === "bad").map(p => consultantInfo(p.id, p).name.split(" ")[0] + " +" + fmt((sp.map[p.id].sec) - m.limitSec)).join(" · ") : "");
+  setT("remaining", ms.overNames.length ? "Acima do limite: " + m.participants.filter(p => personState((sp.map[p.id] || { sec: 0 }).sec, m, p.id) === "bad").map(p => consultantInfo(p.id, p).name.split(" ")[0] + " +" + fmt(sp.map[p.id].sec - limFor(m, p.id))).join(" · ") : "");
 
   m.participants.forEach(p => {
     const r = sp.map[p.id] || { sec: 0, turns: 0 };
@@ -2424,6 +2460,13 @@ document.addEventListener("change", e => {
   if (t.id === "set-sound"){ S.sound = t.checked; lsSet("cf-sound", S.sound); if (S.sound){ unlockAudio(); beep(1, 880); } return; }
 });
 document.addEventListener("input", e => { if (["start-slot","start-limit","start-lead-slot","start-lead-limit","set-slot","set-limit","set-warn","set-lead-slot","set-lead-limit","set-resume"].includes(e.target.id)) e.target.dataset.touched = "1"; });
+document.addEventListener("change", e => {
+  if (e.target.id !== "live-lead-sel") return;
+  const cur = liveMeeting(); if (!cur || S.readOnly) return;
+  const m = clone(cur); setLead(m, e.target.value || null, Date.now()); e.target.blur(); putMeeting(m);
+  const p = m.leadId && m.participants.find(x => x.id === m.leadId);
+  toast(p ? consultantInfo(p.id, p).name + " agora conduz a reunião" : "Reunião sem condutor");
+});
 document.addEventListener("change", e => { if (e.target.id === "start-lead"){ e.target.dataset.touched = "1"; document.querySelectorAll(".lead-f").forEach(f => f.hidden = !e.target.value); } });
 
 function drawInvite(){
@@ -2567,7 +2610,7 @@ $("#adjust-form").addEventListener("submit", e => {
   const lead = $("#adj-lead").value || null, lSlot = parseFloat($("#adj-lead-slot").value), lLimit = parseFloat($("#adj-lead-limit").value), resume = parseFloat($("#adj-resume").value);
   if (!(slot > 0) || !(limit > 0) || (lead && (!(lSlot > 0) || !(lLimit > 0))) || !(resume >= 0)){ toast("Confira os valores"); return; }
   const m = clone(cur); m.slotSec = Math.round(slot * 60); m.limitSec = Math.round(limit * 60);
-  m.leadId = lead; m.leadSlotSec = lead ? Math.round(lSlot * 60) : null; m.leadLimitSec = lead ? Math.round(lLimit * 60) : null; m.resumeSec = Math.round(resume);
+  setLead(m, lead, Date.now()); m.leadSlotSec = lead ? Math.round(lSlot * 60) : null; m.leadLimitSec = lead ? Math.round(lLimit * 60) : null; m.resumeSec = Math.round(resume);
   $("#adjust-form").hidden = true; putMeeting(m); toast("Limites desta reunião atualizados");
 });
 let rmId = null;
@@ -2588,6 +2631,7 @@ $("#rm-confirm").addEventListener("click", () => {
   const cur = liveMeeting(); if (!cur || !id) return;
   const m = clone(cur);
   m.participants = m.participants.filter(p => p.id !== id);
+  if (m.leadId === id) m.leadId = null;
   m.segments = m.segments.filter(sg => sg.c !== id);
   putMeeting(m); toast("Participante removido");
 });
